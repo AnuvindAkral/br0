@@ -1,4 +1,4 @@
-# VoiceForge
+# SpeakEZ (codename: VoiceForge)
 
 A local-first macOS voice dictation app that preserves your voice.
 

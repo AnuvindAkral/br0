@@ -3,6 +3,9 @@ import AppKit
 import AVFoundation
 import Speech
 import ApplicationServices
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 // MARK: - App entry
 
@@ -224,6 +227,25 @@ final class TextInserter {
     }
 }
 
+// MARK: - FoundationModels rewriter (on-device, macOS 26+)
+
+enum FoundationModelsRewriter {
+    #if canImport(FoundationModels)
+    @available(macOS 26.0, *)
+    static func rewrite(raw: String) async -> String? {
+        let model = SystemLanguageModel.default
+        guard model.isAvailable else { return nil }
+        let session = LanguageModelSession(model: model, instructions: "You clean up dictated speech while preserving the speaker's voice, slang, emotion and meaning. Fix punctuation and obvious errors. Do not invent facts. Output only the rewritten text.")
+        do {
+            let resp = try await session.respond(to: "Rewrite this dictated text preserving voice: \(raw)")
+            return resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            return nil
+        }
+    }
+    #endif
+}
+
 // MARK: - Voice DNA engine (local heuristic + FoundationModels when available)
 
 enum VoiceDNAEngine {
@@ -235,7 +257,14 @@ enum VoiceDNAEngine {
         case .clean:
             return clean(trimmed)
         case .voiceDNA:
-            return clean(trimmed) // placeholder: would use on-device LLM
+            #if canImport(FoundationModels)
+            if #available(macOS 26.0, *) {
+                if let rewritten = await FoundationModelsRewriter.rewrite(raw: trimmed) {
+                    return rewritten
+                }
+            }
+            #endif
+            return clean(trimmed)
         case .transform:
             return clean(trimmed)
         }

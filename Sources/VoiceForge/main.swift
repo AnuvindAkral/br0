@@ -5,6 +5,8 @@ import Speech
 import ApplicationServices
 import NaturalLanguage
 import EventKit
+import ScreenCaptureKit
+import CoreMedia
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -32,6 +34,7 @@ struct VoiceForgeApp: App {
                 Button("Check Upcoming Meetings") { state.checkMeetings() }
                 Divider()
                 Button(state.meetingActive ? "Stop Meeting Capture" : "Start Meeting Capture (consented)") { state.toggleMeeting() }
+                Button(state.systemAudioActive ? "Stop System Audio Capture" : "Capture System Audio (consented)") { state.toggleSystemAudio() }
                 if !state.meetingNotes.isEmpty {
                     Button("Copy Meeting Notes") { state.copyMeetingNotes() }
                 }
@@ -70,6 +73,51 @@ enum WritingMode: String, CaseIterable, Identifiable {
 }
 
 @MainActor
+final class ShortcutEngine {
+    weak var state: AppState?
+    private var lastRightCommandTap: Date?
+    private var monitors: [Any] = []
+
+    init(state: AppState?) { self.state = state }
+
+    func start() {
+        monitors.append(NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] e in self?.handle(e) } ?? 0)
+        monitors.append(NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] e in self?.handle(e); return e } ?? 0)
+        monitors.append(NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in if e.keyCode == 53 { self?.cancel() } } ?? 0)
+        monitors.append(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in if e.keyCode == 53 { self?.cancel() }; return e } ?? 0)
+    }
+
+    private func handle(_ e: NSEvent) {
+        guard let state = state else { return }
+        // Right Command = 54 (toggle dictation on double-tap)
+        if e.keyCode == 54 {
+            if e.modifierFlags.contains(.command) {
+                let now = Date()
+                if let last = lastRightCommandTap, now.timeIntervalSince(last) < 0.35 {
+                    lastRightCommandTap = nil
+                    Task { @MainActor in state.toggleRecording() }
+                } else {
+                    lastRightCommandTap = now
+                }
+            }
+        }
+        // Right Control = 62 (push-to-talk)
+        if e.keyCode == 62 {
+            if e.modifierFlags.contains(.control) {
+                if !state.isRecording { Task { @MainActor in state.startRecording() } }
+            } else {
+                if state.isRecording { Task { @MainActor in state.stopRecording() } }
+            }
+        }
+    }
+
+    private func cancel() {
+        guard let state = state, state.isRecording else { return }
+        state.cancelRecording()
+    }
+}
+
+@MainActor
 final class AppState: ObservableObject {
     @Published var isRecording = false
     @Published var status = "Idle"
@@ -80,8 +128,19 @@ final class AppState: ObservableObject {
     @Published var meetingNotes = ""
     @Published var pendingActions: [ActionItem] = []
     @Published var detectedLanguage: String = ""
+    @Published var systemAudioActive = false
+    @Published var systemAudioPath = ""
+    @Published var cancelPending = false
     private let meetingRecorder = AudioRecorder()
     private let meetingDetector = MeetingDetector()
+    private let systemAudioCapture = SystemAudioCapture()
+    private let shortcuts = ShortcutEngine(state: nil)
+    private var notch: NotchOverlay?
+
+    init() {
+        shortcuts.state = self
+        shortcuts.start()
+    }
 
     private let recorder = AudioRecorder()
     private let transcriber = Transcriber()
@@ -100,9 +159,22 @@ final class AppState: ObservableObject {
             status = "Recording… (Right ⌥ to stop)"
             showOverlay()
             overlay?.setStatus("Recording…")
+            if notch == nil { notch = NotchOverlay() }
+            notch?.show("SpeakEZ · Listening…")
         } catch {
             status = "Mic error: \(error.localizedDescription)"
         }
+    }
+
+    func cancelRecording() {
+        guard isRecording else { return }
+        isRecording = false
+        cancelPending = true
+        _ = recorder.stop()
+        status = "Canceled"
+        overlay?.setStatus("Canceled")
+        notch?.show("SpeakEZ · Canceled")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.overlay?.hide(); self?.notch?.hide() }
     }
 
     func stopRecording() {
@@ -112,8 +184,10 @@ final class AppState: ObservableObject {
         overlay?.setStatus("Transcribing…")
         Task {
             let url = recorder.stop()
+            if cancelPending { cancelPending = false; return }
             do {
                 let raw = try await transcriber.transcribe(url: url)
+                if cancelPending { cancelPending = false; return }
                 lastTranscript = raw
                 detectedLanguage = LanguageDetector.detect(raw)
                 let output = await VoiceDNAEngine.process(raw: raw, mode: mode)
@@ -131,8 +205,10 @@ final class AppState: ObservableObject {
                 status = "Error: \(error.localizedDescription)"
             }
             overlay?.setStatus(status)
+            notch?.show("SpeakEZ · \(status)")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
                 self?.overlay?.hide()
+                self?.notch?.hide()
             }
         }
     }
@@ -184,6 +260,31 @@ final class AppState: ObservableObject {
             }
             overlay?.setStatus(status)
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in self?.overlay?.hide() }
+        }
+    }
+
+    func toggleSystemAudio() {
+        Task {
+            if systemAudioActive {
+                await systemAudioCapture.stop()
+                systemAudioActive = false
+                status = "System audio stopped. File: \(systemAudioPath)"
+            } else {
+                let alert = NSAlert()
+                alert.messageText = "Capture system audio?"
+                alert.informativeText = "This records audio from your Mac (e.g., meeting participants). Ensure all participants consent. Requires Screen Recording permission."
+                alert.addButton(withTitle: "Start")
+                alert.addButton(withTitle: "Cancel")
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+                do {
+                    let url = try await systemAudioCapture.start()
+                    systemAudioActive = true
+                    systemAudioPath = url.path
+                    status = "System audio capturing…"
+                } catch {
+                    status = "System audio error: \(error.localizedDescription)"
+                }
+            }
         }
     }
 
@@ -535,6 +636,106 @@ final class MeetingDetector {
             return title.contains("zoom") || title.contains("meet") || title.contains("teams") || title.contains("call") || ev.location?.lowercased().contains("http") == true || ev.url != nil
         }
     }
+}
+
+// MARK: - System audio capture (ScreenCaptureKit, macOS 14+)
+
+@MainActor
+final class SystemAudioCapture: NSObject {
+    private var stream: SCStream?
+    private var outputURL: URL?
+
+    func start() async throws -> URL {
+        let content = try await SCShareableContent.current
+        guard let display = content.displays.first else {
+            throw NSError(domain: "VF", code: 2, userInfo: [NSLocalizedDescriptionKey: "No display"])
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let config = SCStreamConfiguration()
+        config.capturesAudio = true
+        config.excludesCurrentProcessAudio = true
+        config.sampleRate = 48000
+        config.channelCount = 2
+        // minimal video to satisfy recording output
+        config.width = 2
+        config.height = 2
+        config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("vf-sys-\(UUID().uuidString).mov")
+        self.outputURL = url
+
+        let stream = SCStream(filter: filter, configuration: config, delegate: self)
+        self.stream = stream
+
+        if #available(macOS 15.0, *) {
+            let recConfig = SCRecordingOutputConfiguration()
+            recConfig.outputURL = url
+            recConfig.videoCodecType = .h264
+            let recordingOutput = SCRecordingOutput(configuration: recConfig, delegate: self)
+            try stream.addRecordingOutput(recordingOutput)
+        }
+        try await stream.startCapture()
+        return url
+    }
+
+    func stop() async {
+        try? await stream?.stopCapture()
+        stream = nil
+    }
+}
+
+extension SystemAudioCapture: SCStreamDelegate {
+    nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
+        // no-op; status surfaced by caller
+    }
+}
+
+@available(macOS 15.0, *)
+extension SystemAudioCapture: SCRecordingOutputDelegate {
+    nonisolated func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) { }
+    nonisolated func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) { }
+    nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) { }
+}
+
+// MARK: - Notch overlay (floating pill)
+
+@MainActor
+final class NotchOverlay {
+    private var panel: NSPanel?
+    private var label: NSTextField?
+
+    func show(_ text: String) {
+        if panel == nil {
+            let width: CGFloat = 280
+            let height: CGFloat = 44
+            let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                            styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+            p.level = .statusBar
+            p.isFloatingPanel = true
+            p.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.92)
+            p.hasShadow = true
+            // rounded corners
+            p.contentView?.wantsLayer = true
+            p.contentView?.layer?.cornerRadius = 22
+            p.contentView?.layer?.masksToBounds = true
+            let tf = NSTextField(labelWithString: text)
+            tf.frame = NSRect(x: 12, y: 12, width: width - 24, height: 20)
+            tf.alignment = .center
+            tf.font = NSFont.systemFont(ofSize: 13, weight: .medium)
+            p.contentView?.addSubview(tf)
+            self.label = tf
+            if let screen = NSScreen.main {
+                let r = screen.frame
+                p.setFrameOrigin(NSPoint(x: r.midX - width/2, y: r.maxY - height - 8))
+            }
+            panel = p
+        }
+        label?.stringValue = text
+        panel?.orderFrontRegardless()
+    }
+
+    func hide() { panel?.orderOut(nil) }
 }
 
 // MARK: - Overlay window

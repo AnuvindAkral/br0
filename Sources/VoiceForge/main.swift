@@ -3,6 +3,8 @@ import AppKit
 import AVFoundation
 import Speech
 import ApplicationServices
+import NaturalLanguage
+import EventKit
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -27,10 +29,21 @@ struct VoiceForgeApp: App {
                 Divider()
                 Button("Open Overlay") { state.showOverlay() }
                 Button("Request Permissions") { state.requestPermissions() }
+                Button("Check Upcoming Meetings") { state.checkMeetings() }
                 Divider()
                 Button(state.meetingActive ? "Stop Meeting Capture" : "Start Meeting Capture (consented)") { state.toggleMeeting() }
                 if !state.meetingNotes.isEmpty {
                     Button("Copy Meeting Notes") { state.copyMeetingNotes() }
+                }
+                if !state.pendingActions.isEmpty {
+                    Divider()
+                    Text("Actions").font(.caption).foregroundStyle(.secondary)
+                    ForEach(state.pendingActions) { item in
+                        Button(item.task.prefix(40).description) { state.prepareDraft(for: item) }
+                    }
+                }
+                if !state.detectedLanguage.isEmpty {
+                    Text("Lang: \(state.detectedLanguage)").font(.caption2).foregroundStyle(.secondary)
                 }
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
@@ -65,7 +78,10 @@ final class AppState: ObservableObject {
     @Published var lastOutput: String = ""
     @Published var meetingActive = false
     @Published var meetingNotes = ""
+    @Published var pendingActions: [ActionItem] = []
+    @Published var detectedLanguage: String = ""
     private let meetingRecorder = AudioRecorder()
+    private let meetingDetector = MeetingDetector()
 
     private let recorder = AudioRecorder()
     private let transcriber = Transcriber()
@@ -99,8 +115,10 @@ final class AppState: ObservableObject {
             do {
                 let raw = try await transcriber.transcribe(url: url)
                 lastTranscript = raw
+                detectedLanguage = LanguageDetector.detect(raw)
                 let output = await VoiceDNAEngine.process(raw: raw, mode: mode)
                 lastOutput = output
+                pendingActions = ActionIntelligenceEngine.detect(in: raw)
                 // Integrity guard
                 if IntegrityGuard.changedEntities(original: raw, rewritten: output) {
                     status = "Entity change detected — using cleaned transcript"
@@ -156,8 +174,10 @@ final class AppState: ObservableObject {
             do {
                 let raw = try await transcriber.transcribe(url: url)
                 lastTranscript = raw
+                detectedLanguage = LanguageDetector.detect(raw)
                 let notes = await MeetingNotesEngine.generate(transcript: raw)
                 meetingNotes = notes
+                pendingActions = ActionIntelligenceEngine.detect(in: raw)
                 status = "Meeting notes ready"
             } catch {
                 status = "Error: \(error.localizedDescription)"
@@ -173,6 +193,15 @@ final class AppState: ObservableObject {
         status = "Notes copied"
     }
 
+    func prepareDraft(for item: ActionItem) {
+        Task {
+            let d = await ActionIntelligenceEngine.draft(for: item, style: mode.label)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(d, forType: .string)
+            status = "Draft copied to clipboard"
+        }
+    }
+
     func requestPermissions() {
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async { self.status = granted ? "Mic granted" : "Mic denied" }
@@ -180,6 +209,25 @@ final class AppState: ObservableObject {
         SFSpeechRecognizer.requestAuthorization { _ in }
         let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         AXIsProcessTrustedWithOptions(opts)
+    }
+
+    func checkMeetings() {
+        Task {
+            let granted = await meetingDetector.requestAccess()
+            guard granted else { status = "Calendar access denied"; return }
+            let evs = meetingDetector.upcomingMeetings()
+            if evs.isEmpty { status = "No upcoming meetings" }
+            else {
+                let titles = evs.prefix(3).map { $0.title ?? "Untitled" }.joined(separator: ", ")
+                status = "Upcoming: \(titles)"
+                // Offer recording prompt for the first
+                let alert = NSAlert()
+                alert.messageText = "Meeting detected: \(evs[0].title ?? "Untitled")"
+                alert.informativeText = "Would you like VoiceForge to offer capture when it starts?"
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+            }
+        }
     }
 }
 
@@ -376,6 +424,116 @@ enum MeetingNotesEngine {
         #endif
         // Heuristic fallback
         return "# Meeting notes\n\n## Transcript\n\(transcript)\n\n## Action items\n- (review transcript manually)\n"
+    }
+}
+
+// MARK: - Action intelligence (commitment detection + draft)
+
+struct ActionItem: Identifiable {
+    let id = UUID()
+    var task: String
+    var owner: String
+    var deadline: String
+    var evidence: String
+    var status: String // identified / drafted / sent / done
+}
+
+enum ActionIntelligenceEngine {
+    static func detect(in transcript: String) -> [ActionItem] {
+        var items: [ActionItem] = []
+        let sentences = transcript.split(whereSeparator: { ".?!".contains($0) }).map { String($0).trimmingCharacters(in: .whitespaces) }
+        let patterns: [(String, String)] = [
+            ("can you", "Requested action"),
+            ("could you", "Requested action"),
+            ("please", "Requested action"),
+            ("i'll", "Promised action"),
+            ("i will", "Promised action"),
+            ("let me", "Offered action"),
+            ("send", "Send something"),
+            ("share", "Share something"),
+            ("follow up", "Follow-up"),
+            ("by friday", "Deadline mentioned"),
+            ("by monday", "Deadline mentioned"),
+            ("by tomorrow", "Deadline mentioned"),
+        ]
+        for s in sentences {
+            let low = s.lowercased()
+            for (p, kind) in patterns {
+                if low.contains(p) {
+                    items.append(ActionItem(task: s, owner: "Needs confirmation", deadline: extractDeadline(low), evidence: s, status: "identified"))
+                    break
+                }
+            }
+        }
+        // de-dupe by task text
+        var seen = Set<String>()
+        items = items.filter { seen.insert($0.task).inserted }
+        return items
+    }
+
+    static func extractDeadline(_ s: String) -> String {
+        let days = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday","tomorrow","today","next week"]
+        for d in days { if s.contains(d) { return d.capitalized } }
+        // date-like numbers
+        if let r = s.range(of: #"\bby\s+\d{1,2}\b"#, options: .regularExpression) {
+            return String(s[r])
+        }
+        return "Not specified"
+    }
+
+    static func draft(for item: ActionItem, style: String) async -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            let model = SystemLanguageModel.default
+            if model.isAvailable {
+                let session = LanguageModelSession(model: model, instructions: "You draft a short, natural email/message following up on a meeting commitment. Preserve the user's voice. Do not invent attachments or facts. Output only the draft text.")
+                do {
+                    let resp = try await session.respond(to: "Commitment: \(item.task)\nEvidence: \(item.evidence)\nStyle: \(style)")
+                    return resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                } catch { }
+            }
+        }
+        #endif
+        return "Hi,\n\nFollowing up on our discussion: \(item.task)\n\nLet me know what you think.\n"
+    }
+}
+
+// MARK: - Multilingual detection
+
+enum LanguageDetector {
+    static func detect(_ text: String) -> String {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        if let lang = recognizer.dominantLanguage {
+            return lang.rawValue
+        }
+        return "unknown"
+    }
+}
+
+// MARK: - Meeting detection (EventKit)
+
+@MainActor
+final class MeetingDetector {
+    private let store = EKEventStore()
+    func requestAccess() async -> Bool {
+        do {
+            if #available(macOS 14.0, *) {
+                return try await store.requestFullAccessToEvents()
+            } else {
+                return try await store.requestAccess(to: .event)
+            }
+        } catch { return false }
+    }
+    func upcomingMeetings(within minutes: Int = 30) -> [EKEvent] {
+        let now = Date()
+        let end = now.addingTimeInterval(TimeInterval(minutes * 60))
+        let predicate = store.predicateForEvents(withStart: now, end: end, calendars: nil)
+        let events = store.events(matching: predicate)
+        return events.filter { ev in
+            let title = (ev.title ?? "").lowercased()
+            return title.contains("zoom") || title.contains("meet") || title.contains("teams") || title.contains("call") || ev.location?.lowercased().contains("http") == true || ev.url != nil
+        }
     }
 }
 

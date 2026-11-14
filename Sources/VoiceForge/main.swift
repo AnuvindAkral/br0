@@ -34,6 +34,7 @@ struct VoiceForgeApp: App {
                 Button("Request Permissions") { state.requestPermissions() }
                 Button("Check Upcoming Meetings") { state.checkMeetings() }
                 Button("Run Diagnostics") { state.runDiagnostics() }
+                Button("Transcribe Audio File…") { state.transcribeFile() }
                 Divider()
                 Button(state.meetingActive ? "Stop Meeting Capture" : "Start Meeting Capture (consented)") { state.toggleMeeting() }
                 Button(state.systemAudioActive ? "Stop System Audio Capture" : "Capture System Audio (consented)") { state.toggleSystemAudio() }
@@ -354,6 +355,34 @@ final class AppState: ObservableObject {
         SFSpeechRecognizer.requestAuthorization { _ in }
         let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         AXIsProcessTrustedWithOptions(opts)
+    }
+
+    func transcribeFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio, .wav, .aiff, .mp3, .mpeg4Audio]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            Task {
+                do {
+                    let raw = try await transcriber.transcribe(url: url)
+                    lastTranscript = raw
+                    status = "Transcribed: \(raw.prefix(80))"
+                    let alert = NSAlert()
+                    alert.messageText = "Transcription Result"
+                    alert.informativeText = raw
+                    alert.addButton(withTitle: "OK")
+                    alert.runModal()
+                } catch {
+                    status = "Transcription failed: \(error.localizedDescription)"
+                    let alert = NSAlert()
+                    alert.messageText = "Transcription Failed"
+                    alert.informativeText = error.localizedDescription
+                    alert.addButton(withTitle: "OK")
+                    alert.runModal()
+                }
+            }
+        }
     }
 
     func runDiagnostics() {

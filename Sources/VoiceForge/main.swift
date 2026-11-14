@@ -6,6 +6,7 @@ import ApplicationServices
 import NaturalLanguage
 import EventKit
 import ScreenCaptureKit
+import UserNotifications
 import CoreMedia
 #if canImport(FoundationModels)
 import FoundationModels
@@ -38,6 +39,9 @@ struct VoiceForgeApp: App {
                 if !state.meetingNotes.isEmpty {
                     Button("Copy Meeting Notes") { state.copyMeetingNotes() }
                 }
+                Divider()
+                Button("Export Local Data…") { state.exportData() }
+                Button("Delete All Local Data") { state.deleteData() }
                 if !state.pendingActions.isEmpty {
                     Divider()
                     Text("Actions").font(.caption).foregroundStyle(.secondary)
@@ -140,6 +144,10 @@ final class AppState: ObservableObject {
     init() {
         shortcuts.state = self
         shortcuts.start()
+        if CommandLine.arguments.contains("--selftest") {
+            SelfTest.run()
+            exit(0)
+        }
     }
 
     private let recorder = AudioRecorder()
@@ -193,6 +201,7 @@ final class AppState: ObservableObject {
                 let output = await VoiceDNAEngine.process(raw: raw, mode: mode)
                 lastOutput = output
                 pendingActions = ActionIntelligenceEngine.detect(in: raw)
+                LocalStore.save(name: "transcript-\(Int(Date().timeIntervalSince1970)).md", content: "# Transcript\n\n\(raw)\n\n## Output (\(mode.label))\n\n\(output)\n")
                 // Integrity guard
                 if IntegrityGuard.changedEntities(original: raw, rewritten: output) {
                     status = "Entity change detected — using cleaned transcript"
@@ -254,6 +263,7 @@ final class AppState: ObservableObject {
                 let notes = await MeetingNotesEngine.generate(transcript: raw)
                 meetingNotes = notes
                 pendingActions = ActionIntelligenceEngine.detect(in: raw)
+                LocalStore.save(name: "meeting-\(Int(Date().timeIntervalSince1970)).md", content: notes)
                 status = "Meeting notes ready"
             } catch {
                 status = "Error: \(error.localizedDescription)"
@@ -284,6 +294,41 @@ final class AppState: ObservableObject {
                 } catch {
                     status = "System audio error: \(error.localizedDescription)"
                 }
+            }
+        }
+    }
+
+    func exportData() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Export"
+        if panel.runModal() == .OK, let url = panel.url {
+            LocalStore.exportZip(to: url)
+            status = "Exported to \(url.lastPathComponent)"
+        }
+    }
+    func deleteData() {
+        let alert = NSAlert()
+        alert.messageText = "Delete all local data?"
+        alert.informativeText = "This removes all saved transcripts, notes, and tasks."
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        LocalStore.deleteAll()
+        status = "Local data deleted"
+    }
+    func scheduleReminders() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            for item in self.pendingActions {
+                let content = UNMutableNotificationContent()
+                content.title = "SpeakEZ reminder"
+                content.body = item.task
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 60, repeats: false)
+                let req = UNNotificationRequest(identifier: item.id.uuidString, content: content, trigger: trigger)
+                UNUserNotificationCenter.current().add(req)
             }
         }
     }
@@ -644,6 +689,7 @@ final class MeetingDetector {
 final class SystemAudioCapture: NSObject {
     private var stream: SCStream?
     private var outputURL: URL?
+    private(set) var lastAudioURL: URL?
 
     func start() async throws -> URL {
         let content = try await SCShareableContent.current
@@ -681,6 +727,21 @@ final class SystemAudioCapture: NSObject {
     func stop() async {
         try? await stream?.stopCapture()
         stream = nil
+        // Extract audio track from the recorded container (PARTIAL: needs real test)
+        if let videoURL = outputURL {
+            let audioURL = videoURL.deletingPathExtension().appendingPathExtension("m4a")
+            let asset = AVURLAsset(url: videoURL)
+            if let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) {
+                exporter.outputURL = audioURL
+                exporter.outputFileType = .m4a
+                let dur = (try? await asset.load(.duration)) ?? .zero
+                exporter.timeRange = CMTimeRange(start: .zero, duration: dur)
+                await exporter.export()
+                if exporter.status == .completed {
+                    lastAudioURL = audioURL
+                }
+            }
+        }
     }
 }
 
@@ -736,6 +797,64 @@ final class NotchOverlay {
     }
 
     func hide() { panel?.orderOut(nil) }
+}
+
+// MARK: - Local store (Markdown/JSON, no cloud)
+
+enum LocalStore {
+    static var baseDir: URL {
+        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("SpeakEZ", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    static func save(name: String, content: String) {
+        let url = baseDir.appendingPathComponent(name)
+        try? content.write(to: url, atomically: true, encoding: .utf8)
+    }
+    static func list() -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(at: baseDir, includingPropertiesForKeys: nil)) ?? []
+    }
+    static func deleteAll() {
+        try? FileManager.default.removeItem(at: baseDir)
+    }
+    static func exportZip(to url: URL) {
+        // Simple: copy directory contents to url
+        let fm = FileManager.default
+        try? fm.createDirectory(at: url, withIntermediateDirectories: true)
+        for f in list() {
+            try? fm.copyItem(at: f, to: url.appendingPathComponent(f.lastPathComponent))
+        }
+    }
+}
+
+// MARK: - Self-test (alpha verification)
+
+enum SelfTest {
+    static func run() {
+        var pass = 0, fail = 0
+        func check(_ name: String, _ cond: Bool) {
+            if cond { pass += 1; print("PASS: \(name)") }
+            else { fail += 1; print("FAIL: \(name)") }
+        }
+        // IntegrityGuard
+        check("IntegrityGuard preserves numbers", !IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 3"))
+        check("IntegrityGuard detects number change", IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 5"))
+        // LanguageDetector
+        let lang = LanguageDetector.detect("Hello world this is a test")
+        check("LanguageDetector returns non-empty", !lang.isEmpty)
+        // ActionIntelligenceEngine
+        let items = ActionIntelligenceEngine.detect(in: "Can you send the proposal by Friday? I'll follow up next week.")
+        check("ActionIntelligence detects commitments", !items.isEmpty)
+        check("ActionIntelligence extracts deadline", items.contains { $0.deadline.lowercased().contains("friday") })
+        // LocalStore round-trip
+        LocalStore.save(name: "selftest.md", content: "hello")
+        let exists = LocalStore.list().contains { $0.lastPathComponent == "selftest.md" }
+        check("LocalStore save/list", exists)
+        // cleanup
+        try? FileManager.default.removeItem(at: LocalStore.baseDir.appendingPathComponent("selftest.md"))
+        print("Self-test complete: \(pass) pass, \(fail) fail")
+    }
 }
 
 // MARK: - Overlay window

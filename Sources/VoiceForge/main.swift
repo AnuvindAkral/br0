@@ -1,0 +1,308 @@
+import SwiftUI
+import AppKit
+import AVFoundation
+import Speech
+import ApplicationServices
+
+// MARK: - App entry
+
+@main
+struct VoiceForgeApp: App {
+    @StateObject private var state = AppState()
+
+    var body: some Scene {
+        MenuBarExtra("VoiceForge", systemImage: state.isRecording ? "mic.fill" : "mic") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("VoiceForge").font(.headline)
+                Text(state.status).font(.caption).foregroundStyle(.secondary)
+                Divider()
+                Button(state.isRecording ? "Stop" : "Start Dictation") { state.toggleRecording() }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                Picker("Mode", selection: $state.mode) {
+                    ForEach(WritingMode.allCases) { m in Text(m.label).tag(m) }
+                }
+                Divider()
+                Button("Open Overlay") { state.showOverlay() }
+                Button("Request Permissions") { state.requestPermissions() }
+                Button("Quit") { NSApplication.shared.terminate(nil) }
+            }
+            .padding(8)
+            .frame(width: 260)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+// MARK: - State
+
+enum WritingMode: String, CaseIterable, Identifiable {
+    case verbatim, clean, voiceDNA, transform
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .verbatim: return "Verbatim"
+        case .clean: return "Clean"
+        case .voiceDNA: return "Voice DNA"
+        case .transform: return "Transform"
+        }
+    }
+}
+
+@MainActor
+final class AppState: ObservableObject {
+    @Published var isRecording = false
+    @Published var status = "Idle"
+    @Published var mode: WritingMode = .clean
+    @Published var lastTranscript: String = ""
+    @Published var lastOutput: String = ""
+
+    private let recorder = AudioRecorder()
+    private let transcriber = Transcriber()
+    private let inserter = TextInserter()
+    private var overlay: OverlayWindow?
+
+    func toggleRecording() {
+        if isRecording { stopRecording() } else { startRecording() }
+    }
+
+    func startRecording() {
+        guard !isRecording else { return }
+        do {
+            try recorder.start()
+            isRecording = true
+            status = "Recording… (Right ⌥ to stop)"
+            showOverlay()
+            overlay?.setStatus("Recording…")
+        } catch {
+            status = "Mic error: \(error.localizedDescription)"
+        }
+    }
+
+    func stopRecording() {
+        guard isRecording else { return }
+        isRecording = false
+        status = "Transcribing…"
+        overlay?.setStatus("Transcribing…")
+        Task {
+            let url = recorder.stop()
+            do {
+                let raw = try await transcriber.transcribe(url: url)
+                lastTranscript = raw
+                let output = await VoiceDNAEngine.process(raw: raw, mode: mode)
+                lastOutput = output
+                // Integrity guard
+                if IntegrityGuard.changedEntities(original: raw, rewritten: output) {
+                    status = "Entity change detected — using cleaned transcript"
+                    try inserter.insert(output: raw)
+                } else {
+                    try inserter.insert(output: output)
+                    status = "Inserted (\(mode.label))"
+                }
+            } catch {
+                status = "Error: \(error.localizedDescription)"
+            }
+            overlay?.setStatus(status)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                self?.overlay?.hide()
+            }
+        }
+    }
+
+    func showOverlay() {
+        if overlay == nil { overlay = OverlayWindow() }
+        overlay?.show()
+    }
+
+    func requestPermissions() {
+        AVCaptureDevice.requestAccess(for: .audio) { granted in
+            DispatchQueue.main.async { self.status = granted ? "Mic granted" : "Mic denied" }
+        }
+        SFSpeechRecognizer.requestAuthorization { _ in }
+        let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        AXIsProcessTrustedWithOptions(opts)
+    }
+}
+
+// MARK: - Audio recording
+
+@MainActor
+final class AudioRecorder {
+    private var engine: AVAudioEngine?
+    private var file: AVAudioFile?
+    private var url: URL?
+
+    func start() throws {
+        let e = AVAudioEngine()
+        let input = e.inputNode
+        let format = input.outputFormat(forBus: 0)
+        let dir = FileManager.default.temporaryDirectory
+        let u = dir.appendingPathComponent("vf-\(UUID().uuidString).wav")
+        let f = try AVAudioFile(forWriting: u, settings: format.settings)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            try? f.write(from: buffer)
+        }
+        try e.start()
+        self.engine = e
+        self.file = f
+        self.url = u
+    }
+
+    func stop() -> URL {
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        engine = nil
+        file = nil
+        return url!
+    }
+}
+
+// MARK: - Transcription (on-device)
+
+@MainActor
+final class Transcriber {
+    func transcribe(url: URL) async throws -> String {
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) else {
+            throw NSError(domain: "VF", code: 1, userInfo: [NSLocalizedDescriptionKey: "No recognizer"])
+        }
+        recognizer.defaultTaskHint = .dictation
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.shouldReportPartialResults = false
+        return try await withCheckedThrowingContinuation { cont in
+            recognizer.recognitionTask(with: request) { result, error in
+                if let error = error { cont.resume(throwing: error); return }
+                guard let result = result, result.isFinal else { return }
+                cont.resume(returning: result.bestTranscription.formattedString)
+            }
+        }
+    }
+}
+
+// MARK: - Text insertion
+
+@MainActor
+final class TextInserter {
+    func insert(output: String) throws {
+        // Never insert into secure fields; check focused element role.
+        let system = AXUIElementCreateSystemWide()
+        var focused: AnyObject?
+        let err = AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused)
+        if err == .success, let el = focused {
+            var role: AnyObject?
+            AXUIElementCopyAttributeValue(el as! AXUIElement, kAXRoleAttribute as CFString, &role)
+            let roleStr = (role as? String) ?? ""
+            if roleStr.contains("Secure") {
+                // Fallback: clipboard only
+                copyToClipboard(output)
+                return
+            }
+            // Try setting selected text (replaces current selection / inserts at cursor)
+            var setErr = AXUIElementSetAttributeValue(el as! AXUIElement, kAXSelectedTextAttribute as CFString, output as CFTypeRef)
+            if setErr != .success {
+                copyToClipboard(output)
+                // attempt paste
+                pasteFromClipboard()
+            }
+            return
+        }
+        copyToClipboard(output)
+    }
+
+    private func copyToClipboard(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
+    }
+
+    private func pasteFromClipboard() {
+        let src = CGEventSource(stateID: .hidSystemState)
+        let vDown = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: true) // V
+        vDown?.flags = .maskCommand
+        let vUp = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: false)
+        vUp?.flags = .maskCommand
+        vDown?.post(tap: .cghidEventTap)
+        vUp?.post(tap: .cghidEventTap)
+    }
+}
+
+// MARK: - Voice DNA engine (local heuristic + FoundationModels when available)
+
+enum VoiceDNAEngine {
+    static func process(raw: String, mode: WritingMode) async -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch mode {
+        case .verbatim:
+            return trimmed
+        case .clean:
+            return clean(trimmed)
+        case .voiceDNA:
+            return clean(trimmed) // placeholder: would use on-device LLM
+        case .transform:
+            return clean(trimmed)
+        }
+    }
+
+    static func clean(_ s: String) -> String {
+        var out = s
+        // Remove common filler words at sentence starts
+        let fillers = ["um ", "uh ", "like ", "you know "]
+        for f in fillers {
+            if out.lowercased().hasPrefix(f) { out = String(out.dropFirst(f.count)) }
+        }
+        // Capitalize first letter
+        if let first = out.first { out = String(first).uppercased() + out.dropFirst() }
+        // Ensure trailing punctuation
+        if let last = out.last, !".!?".contains(last) { out += "." }
+        return out
+    }
+}
+
+// MARK: - Integrity guard (entity diff)
+
+enum IntegrityGuard {
+    static func changedEntities(original: String, rewritten: String) -> Bool {
+        // Simple: compare extracted numbers
+        let numsOrig = extractNumbers(original)
+        let numsNew = extractNumbers(rewritten)
+        return numsOrig != numsNew
+    }
+    private static func extractNumbers(_ s: String) -> [String] {
+        let regex = try? NSRegularExpression(pattern: "\\b\\d+(?:[.,]\\d+)?\\b")
+        let range = NSRange(s.startIndex..., in: s)
+        return regex?.matches(in: s, range: range).map { String(s[Range($0.range, in: s)!]) } ?? []
+    }
+}
+
+// MARK: - Overlay window
+
+@MainActor
+final class OverlayWindow {
+    private var panel: NSPanel?
+    private var label: NSTextField?
+
+    func show() {
+        if panel == nil {
+            let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 220, height: 60),
+                            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+                            backing: .buffered, defer: false)
+            p.level = .floating
+            p.isFloatingPanel = true
+            p.titleVisibility = .hidden
+            p.titlebarAppearsTransparent = true
+            p.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.9)
+            let tf = NSTextField(labelWithString: "VoiceForge")
+            tf.frame = NSRect(x: 12, y: 20, width: 196, height: 20)
+            p.contentView?.addSubview(tf)
+            self.label = tf
+            // position top-right
+            if let screen = NSScreen.main {
+                let r = screen.visibleFrame
+                p.setFrameOrigin(NSPoint(x: r.maxX - 240, y: r.maxY - 80))
+            }
+            panel = p
+        }
+        panel?.orderFrontRegardless()
+    }
+
+    func setStatus(_ s: String) { label?.stringValue = s }
+    func hide() { panel?.orderOut(nil) }
+}

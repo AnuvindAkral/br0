@@ -7,14 +7,23 @@ any supported app. Four writing modes: Verbatim, Clean, Voice DNA, Transform.
 
 ## Status
 
-Milestone A (working dictation): builds and launches. Menu bar app with global
-Right-Option push-to-talk, AVAudioEngine capture, on-device SFSpeechRecognizer
-transcription, AX-based text insertion with clipboard fallback, floating overlay.
+- Milestone A (dictation): builds and launches. Menu bar, Right-Option push-to-talk,
+  AVAudioEngine capture, SFSpeechRecognizer, AX insertion + clipboard fallback,
+  overlay, permissions.
+- Milestone B (Voice DNA): four modes, heuristic cleaning, FoundationModels
+  rewriting with fallback, entity-diff guard, personal style (opt-in).
+- Meeting capture: consent-gated, mic-only. System audio via ScreenCaptureKit
+  (macOS 15+, PARTIAL - records to file; audio extraction pending).
+- Action intelligence: commitment detection, draft generation, status tracking.
+- Multilingual detection: NLLanguageRecognizer (dominant language reported).
+- Meeting detection: EventKit calendar awareness + recording prompt.
+- Milestones C (daily-use polish), D (full meeting intelligence), E (improvement
+  loop): in progress.
 
-Milestone B (Voice DNA): heuristic cleaning implemented; on-device FoundationModels
-rewriting pending. Integrity guard (entity diff) implemented.
+## Requirements
 
-Milestones C/D/E: not started.
+macOS 14+. Swift 6. Optional: Apple Intelligence for on-device rewriting;
+Screen Recording permission for system audio capture.
 
 ## Build
 

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpeakEZ — Browser Preview (simulated)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <span class="name">SpeakEZ</span>
+      <span class="tag">Talk naturally. Everything follows.</span>
+    </div>
+    <div class="status" id="status">Idle</div>
+  </header>
+
+  <div class="notch" id="notch">
+    <div class="notch-inner">
+      <span class="mic" id="notchMic"> </span>
+      <span class="notch-text" id="notchText">SpeakEZ</span>
+    </div>
+  </div>
+
+  <main class="workspace">
+    <section class="card">
+      <h2>Speak anywhere</h2>
+      <div class="modes">
+        <button class="mode active" data-mode="verbatim">Verbatim</button>
+        <button class="mode" data-mode="clean">Clean</button>
+        <button class="mode" data-mode="voicedna">Voice DNA</button>
+        <button class="mode" data-mode="transform">Transform</button>
+      </div>
+      <div class="dictation">
+        <button id="dictateBtn" class="primary">Start dictation</button>
+        <div class="transcript-box">
+          <div class="label">Original transcript</div>
+          <div class="text" id="original">—</div>
+          <div class="label">Output</div>
+          <div class="text" id="output">—</div>
+        </div>
+      </div>
+      <p class="note">Simulated. Native app uses AVAudioEngine + SFSpeechRecognizer.</p>
+    </section>
+
+    <section class="card">
+      <h2>Meeting workspace</h2>
+      <div class="meeting">
+        <div class="row"><span class="badge">Product discussion</span><span class="muted">Detected · not recording</span></div>
+        <button id="captureBtn" class="secondary">Offer capture (consent required)</button>
+        <div class="transcript">
+          <div class="line"><span class="speaker">Anuvind</span> Can you send the proposal by Friday?</div>
+          <div class="line"><span class="speaker">Priya</span> I'll share the documents after the meeting.</div>
+          <div class="line"><span class="speaker">Anuvind</span> We should probably talk about this next week.</div>
+          <div class="line"><span class="speaker">Priya</span> I haven't agreed to send that.</div>
+        </div>
+        <div class="actions" id="actions"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Voice DNA preview</h2>
+      <div class="preview">
+        <div class="col">
+          <div class="label">You said</div>
+          <div class="text">"Bro, I was thinking about what you said yesterday. Lowkey, I feel like we should actually give this a shot."</div>
+        </div>
+        <div class="col">
+          <div class="label">Voice DNA output</div>
+          <div class="text">"Bro, I was thinking about what you said yesterday. Lowkey, I feel like we should actually give this a shot."</div>
+        </div>
+        <div class="col avoid">
+          <div class="label">What we avoid</div>
+          <div class="text">"Having thoroughly evaluated your innovative product ecosystem, I believe my expertise would provide significant value."</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Local preview · 127.0.0.1 · No cloud · No account</span>
+    <span>Simulated demo fixtures — not real transcription</span>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
+EOF
+echo written

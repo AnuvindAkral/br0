@@ -33,6 +33,7 @@ struct VoiceForgeApp: App {
                 Button("Open Overlay") { state.showOverlay() }
                 Button("Request Permissions") { state.requestPermissions() }
                 Button("Check Upcoming Meetings") { state.checkMeetings() }
+                Button("Run Diagnostics") { state.runDiagnostics() }
                 Divider()
                 Button(state.meetingActive ? "Stop Meeting Capture" : "Start Meeting Capture (consented)") { state.toggleMeeting() }
                 Button(state.systemAudioActive ? "Stop System Audio Capture" : "Capture System Audio (consented)") { state.toggleSystemAudio() }
@@ -134,6 +135,7 @@ final class AppState: ObservableObject {
     @Published var detectedLanguage: String = ""
     @Published var systemAudioActive = false
     @Published var systemAudioPath = ""
+    @Published var systemAudioTranscript = ""
     @Published var cancelPending = false
     private let meetingRecorder = AudioRecorder()
     private let meetingDetector = MeetingDetector()
@@ -144,10 +146,6 @@ final class AppState: ObservableObject {
     init() {
         shortcuts.state = self
         shortcuts.start()
-        if CommandLine.arguments.contains("--selftest") {
-            SelfTest.run()
-            exit(0)
-        }
     }
 
     private let recorder = AudioRecorder()
@@ -278,7 +276,8 @@ final class AppState: ObservableObject {
             if systemAudioActive {
                 await systemAudioCapture.stop()
                 systemAudioActive = false
-                status = "System audio stopped. File: \(systemAudioPath)"
+                systemAudioTranscript = systemAudioCapture.lastTranscript
+                status = "System audio stopped. Transcript: \(systemAudioTranscript.prefix(60))"
             } else {
                 let alert = NSAlert()
                 alert.messageText = "Capture system audio?"
@@ -357,6 +356,15 @@ final class AppState: ObservableObject {
         AXIsProcessTrustedWithOptions(opts)
     }
 
+    func runDiagnostics() {
+        let text = Diagnostics.run()
+        let alert = NSAlert()
+        alert.messageText = "SpeakEZ Diagnostics"
+        alert.informativeText = text + "\n\nSaved to ~/Desktop/speakez-diag.txt"
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+
     func checkMeetings() {
         Task {
             let granted = await meetingDetector.requestAccess()
@@ -415,18 +423,31 @@ final class AudioRecorder {
 @MainActor
 final class Transcriber {
     func transcribe(url: URL) async throws -> String {
+        // Check authorization first
+        let authStatus = SFSpeechRecognizer.authorizationStatus()
+        guard authStatus == .authorized else {
+            throw NSError(domain: "VF", code: 2, userInfo: [NSLocalizedDescriptionKey: "Speech Recognition not authorized (status: \(authStatus.rawValue)). Grant in System Settings."])
+        }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) else {
-            throw NSError(domain: "VF", code: 1, userInfo: [NSLocalizedDescriptionKey: "No recognizer"])
+            throw NSError(domain: "VF", code: 1, userInfo: [NSLocalizedDescriptionKey: "No recognizer for en-US"])
+        }
+        guard recognizer.isAvailable else {
+            throw NSError(domain: "VF", code: 3, userInfo: [NSLocalizedDescriptionKey: "Recognizer not available"])
         }
         recognizer.defaultTaskHint = .dictation
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         request.shouldReportPartialResults = false
+        // Timeout after 30 seconds via separate task
         return try await withCheckedThrowingContinuation { cont in
-            recognizer.recognitionTask(with: request) { result, error in
+            let task = recognizer.recognitionTask(with: request) { result, error in
                 if let error = error { cont.resume(throwing: error); return }
                 guard let result = result, result.isFinal else { return }
                 cont.resume(returning: result.bestTranscription.formattedString)
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                task.cancel()
             }
         }
     }
@@ -690,6 +711,7 @@ final class SystemAudioCapture: NSObject {
     private var stream: SCStream?
     private var outputURL: URL?
     private(set) var lastAudioURL: URL?
+    private(set) var lastTranscript: String = ""
 
     func start() async throws -> URL {
         let content = try await SCShareableContent.current
@@ -739,6 +761,13 @@ final class SystemAudioCapture: NSObject {
                 await exporter.export()
                 if exporter.status == .completed {
                     lastAudioURL = audioURL
+                    // Transcribe extracted system audio
+                    if let url = lastAudioURL {
+                        let t = Transcriber()
+                        if let text = try? await t.transcribe(url: url) {
+                            lastTranscript = text
+                        }
+                    }
                 }
             }
         }
@@ -854,6 +883,36 @@ enum SelfTest {
         // cleanup
         try? FileManager.default.removeItem(at: LocalStore.baseDir.appendingPathComponent("selftest.md"))
         print("Self-test complete: \(pass) pass, \(fail) fail")
+    }
+}
+
+// MARK: - Diagnostics (--diagnose)
+
+enum Diagnostics {
+    static func run() -> String {
+        var lines: [String] = []
+        lines.append("=== SpeakEZ Diagnostics ===")
+        lines.append("macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        let auth = SFSpeechRecognizer.authorizationStatus()
+        lines.append("Speech auth: \(auth.rawValue) (0=notD,1=denied,2=restricted,3=authorized)")
+        if let r = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) {
+            lines.append("Recognizer available: \(r.isAvailable)")
+            lines.append("On-device supported: \(r.supportsOnDeviceRecognition)")
+        } else {
+            lines.append("Recognizer: nil")
+        }
+        let micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        lines.append("Mic auth: \(micStatus.rawValue) (0=notD,1=restricted,2=denied,3=authorized)")
+        let engine = AVAudioEngine()
+        let fmt = engine.inputNode.outputFormat(forBus: 0)
+        lines.append("Input format: sampleRate=\(fmt.sampleRate) channels=\(fmt.channelCount)")
+        lines.append("Accessibility trusted: \(AXIsProcessTrusted())")
+        lines.append("Bundle ID: \(Bundle.main.bundleIdentifier ?? "(none)")")
+        lines.append("=== End ===")
+        let text = lines.joined(separator: "\n")
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop/speakez-diag.txt")
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+        return text
     }
 }
 

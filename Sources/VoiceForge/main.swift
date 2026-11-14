@@ -27,6 +27,11 @@ struct VoiceForgeApp: App {
                 Divider()
                 Button("Open Overlay") { state.showOverlay() }
                 Button("Request Permissions") { state.requestPermissions() }
+                Divider()
+                Button(state.meetingActive ? "Stop Meeting Capture" : "Start Meeting Capture (consented)") { state.toggleMeeting() }
+                if !state.meetingNotes.isEmpty {
+                    Button("Copy Meeting Notes") { state.copyMeetingNotes() }
+                }
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
             .padding(8)
@@ -58,6 +63,9 @@ final class AppState: ObservableObject {
     @Published var mode: WritingMode = .clean
     @Published var lastTranscript: String = ""
     @Published var lastOutput: String = ""
+    @Published var meetingActive = false
+    @Published var meetingNotes = ""
+    private let meetingRecorder = AudioRecorder()
 
     private let recorder = AudioRecorder()
     private let transcriber = Transcriber()
@@ -114,6 +122,55 @@ final class AppState: ObservableObject {
     func showOverlay() {
         if overlay == nil { overlay = OverlayWindow() }
         overlay?.show()
+    }
+
+    func toggleMeeting() {
+        if meetingActive { stopMeeting() } else { startMeeting() }
+    }
+
+    func startMeeting() {
+        // Consent gate: explicit user confirmation required before any capture.
+        let alert = NSAlert()
+        alert.messageText = "Start meeting capture?"
+        alert.informativeText = "This records your microphone for transcription. Ensure all participants consent. System-audio capture is NOT implemented in this build (mic only)."
+        alert.addButton(withTitle: "Start")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        do {
+            try meetingRecorder.start()
+            meetingActive = true
+            status = "Meeting recording…"
+            showOverlay()
+            overlay?.setStatus("Meeting recording…")
+        } catch {
+            status = "Mic error: \(error.localizedDescription)"
+        }
+    }
+
+    func stopMeeting() {
+        meetingActive = false
+        status = "Generating meeting notes…"
+        overlay?.setStatus("Generating notes…")
+        Task {
+            let url = meetingRecorder.stop()
+            do {
+                let raw = try await transcriber.transcribe(url: url)
+                lastTranscript = raw
+                let notes = await MeetingNotesEngine.generate(transcript: raw)
+                meetingNotes = notes
+                status = "Meeting notes ready"
+            } catch {
+                status = "Error: \(error.localizedDescription)"
+            }
+            overlay?.setStatus(status)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in self?.overlay?.hide() }
+        }
+    }
+
+    func copyMeetingNotes() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(meetingNotes, forType: .string)
+        status = "Notes copied"
     }
 
     func requestPermissions() {
@@ -298,6 +355,27 @@ enum IntegrityGuard {
         let regex = try? NSRegularExpression(pattern: "\\b\\d+(?:[.,]\\d+)?\\b")
         let range = NSRange(s.startIndex..., in: s)
         return regex?.matches(in: s, range: range).map { String(s[Range($0.range, in: s)!]) } ?? []
+    }
+}
+
+// MARK: - Meeting notes engine (Voice DNA aware)
+
+enum MeetingNotesEngine {
+    static func generate(transcript: String) async -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            let model = SystemLanguageModel.default
+            if model.isAvailable {
+                let session = LanguageModelSession(model: model, instructions: "You turn a meeting transcript into useful notes. Preserve the speakers' actual words, intent, emotion, slang, and commitments. Do not invent facts. Output Markdown with sections: Summary, Key points, Decisions, Action items (with owner if stated), Open questions, Follow-up drafts. Keep action items linked to what was said.")
+                do {
+                    let resp = try await session.respond(to: "Transcript:\n\(transcript)")
+                    return resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                } catch { }
+            }
+        }
+        #endif
+        // Heuristic fallback
+        return "# Meeting notes\n\n## Transcript\n\(transcript)\n\n## Action items\n- (review transcript manually)\n"
     }
 }
 

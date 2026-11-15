@@ -12,6 +12,24 @@ import CoreMedia
 import FoundationModels
 #endif
 
+// MARK: - Settings
+
+extension AppState {
+    func openSettings() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 540),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "SpeakEZ Settings"
+        window.contentView = NSHostingView(rootView: SettingsView(state: self))
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
 // MARK: - App entry
 
 @main
@@ -34,6 +52,7 @@ struct SpeakEZApp: App {
                 Divider()
                 Button("Open Overlay") { state.showOverlay() }
                 Button("Request Permissions") { state.requestPermissions() }
+                Button("Settings…") { state.openSettings() }
                 Button("Check Upcoming Meetings") { state.checkMeetings() }
                 Button("Run Diagnostics") { state.runDiagnostics() }
                 Button("Transcribe Audio File…") { state.transcribeFile() }
@@ -56,6 +75,7 @@ struct SpeakEZApp: App {
                 if !state.detectedLanguage.isEmpty {
                     Text("Lang: \(state.detectedLanguage)").font(.caption2).foregroundStyle(.secondary)
                 }
+                Divider()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
             .padding(8)
@@ -89,6 +109,7 @@ final class AppState: ObservableObject {
             }
         }
     }
+    @Published var showingSettings = false
     private let meetingRecorder = AudioCapture()
     private let meetingDetector = MeetingDetector()
     private let systemAudioCapture = SystemAudioCapture()
@@ -120,6 +141,21 @@ final class AppState: ObservableObject {
 
     func startRecording() {
         guard !isRecording else { return }
+
+        // Pre-flight permission check
+        let speechAuth = SFSpeechRecognizer.authorizationStatus()
+        if speechAuth != .authorized {
+            status = "Speech Recognition not authorized — grant in System Settings"
+            requestPermissions()
+            return
+        }
+        let micAuth = AVCaptureDevice.authorizationStatus(for: .audio)
+        if micAuth != .authorized {
+            status = "Microphone not authorized — grant in System Settings"
+            requestPermissions()
+            return
+        }
+
         do {
             recorder.onLevel = { [weak self] level in
                 self?.audioLevel = level
@@ -233,6 +269,18 @@ final class AppState: ObservableObject {
                 let notes = await MeetingNotesEngine.generate(transcript: raw)
                 meetingNotes = notes
                 pendingActions = ActionIntelligenceEngine.detect(in: raw)
+                let meetingId = UUID().uuidString
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd HH:mm"
+                SQLiteStore.shared.insertMeeting(
+                    id: meetingId,
+                    title: "Meeting \(formatter.string(from: Date()))",
+                    startTime: Date(),
+                    audioFile: url.path,
+                    transcriptFile: nil,
+                    notesFile: "meeting-\(Int(Date().timeIntervalSince1970)).md",
+                    language: detectedLanguage
+                )
                 LocalStore.save(name: "meeting-\(Int(Date().timeIntervalSince1970)).md", content: notes)
                 status = "Meeting notes ready"
             } catch {
@@ -412,6 +460,13 @@ enum VoiceDNAEngine {
         case .clean:
             return clean(trimmed)
         case .voiceDNA:
+            #if canImport(FoundationModels)
+            if #available(macOS 26.0, *) {
+                if let rewritten = await FoundationModelsRewriter.rewrite(raw: trimmed) {
+                    return rewritten
+                }
+            }
+            #endif
             return clean(trimmed)
         case .transform:
             return clean(trimmed)
@@ -578,6 +633,19 @@ enum ActionIntelligenceEngine {
         }
         var seen = Set<String>()
         items = items.filter { seen.insert($0.task).inserted }
+        // Persist detected actions to SQLite
+        for item in items {
+            SQLiteStore.shared.insertAction(
+                id: item.id.uuidString,
+                meetingId: nil,
+                task: item.task,
+                owner: item.owner,
+                deadline: item.deadline,
+                evidence: item.evidence,
+                status: item.status,
+                draft: nil
+            )
+        }
         return items
     }
 

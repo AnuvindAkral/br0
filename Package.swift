@@ -10,7 +10,10 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "VoiceForge",
-            path: "Sources/VoiceForge"
+            path: "Sources/VoiceForge",
+            linkerSettings: [
+                .linkedLibrary("sqlite3")
+            ]
         ),
     ]
 )

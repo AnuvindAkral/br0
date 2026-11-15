@@ -8,7 +8,6 @@ import EventKit
 import ScreenCaptureKit
 import UserNotifications
 import CoreMedia
-import Accelerate
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -16,16 +15,18 @@ import FoundationModels
 // MARK: - App entry
 
 @main
-struct VoiceForgeApp: App {
+struct SpeakEZApp: App {
     @StateObject private var state = AppState()
 
     var body: some Scene {
-        MenuBarExtra("VoiceForge", systemImage: state.isRecording ? "mic.fill" : "mic") {
+        MenuBarExtra("SpeakEZ", systemImage: state.isRecording ? "mic.fill" : "mic") {
             VStack(alignment: .leading, spacing: 8) {
-                Text("VoiceForge").font(.headline)
+                Text("SpeakEZ").font(.headline)
                 Text(state.status).font(.caption).foregroundStyle(.secondary)
+                ProgressView(value: state.audioLevel)
+                    .frame(height: 4)
                 Divider()
-                Button(state.isRecording ? "Stop" : "Start Dictation") { state.toggleRecording() }
+                Button(state.isRecording ? "Stop Dictation" : "Start Dictation") { state.toggleRecording() }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
                 Picker("Mode", selection: $state.mode) {
                     ForEach(WritingMode.allCases) { m in Text(m.label).tag(m) }
@@ -58,71 +59,13 @@ struct VoiceForgeApp: App {
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
             .padding(8)
-            .frame(width: 260)
+            .frame(width: 280)
         }
         .menuBarExtraStyle(.window)
     }
 }
 
 // MARK: - State
-
-enum WritingMode: String, CaseIterable, Identifiable {
-    case verbatim, clean, voiceDNA, transform
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .verbatim: return "Verbatim"
-        case .clean: return "Clean"
-        case .voiceDNA: return "Voice DNA"
-        case .transform: return "Transform"
-        }
-    }
-}
-
-@MainActor
-final class ShortcutEngine {
-    weak var state: AppState?
-    private var lastRightCommandTap: Date?
-    private var monitors: [Any] = []
-
-    init(state: AppState?) { self.state = state }
-
-    func start() {
-        monitors.append(NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] e in self?.handle(e) } ?? 0)
-        monitors.append(NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] e in self?.handle(e); return e } ?? 0)
-        monitors.append(NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in if e.keyCode == 53 { self?.cancel() } } ?? 0)
-        monitors.append(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in if e.keyCode == 53 { self?.cancel() }; return e } ?? 0)
-    }
-
-    private func handle(_ e: NSEvent) {
-        guard let state = state else { return }
-        // Right Command = 54 (toggle dictation on double-tap)
-        if e.keyCode == 54 {
-            if e.modifierFlags.contains(.command) {
-                let now = Date()
-                if let last = lastRightCommandTap, now.timeIntervalSince(last) < 0.35 {
-                    lastRightCommandTap = nil
-                    Task { @MainActor in state.toggleRecording() }
-                } else {
-                    lastRightCommandTap = now
-                }
-            }
-        }
-        // Right Control = 62 (push-to-talk)
-        if e.keyCode == 62 {
-            if e.modifierFlags.contains(.control) {
-                if !state.isRecording { Task { @MainActor in state.startRecording() } }
-            } else {
-                if state.isRecording { Task { @MainActor in state.stopRecording() } }
-            }
-        }
-    }
-
-    private func cancel() {
-        guard let state = state, state.isRecording else { return }
-        state.cancelRecording()
-    }
-}
 
 @MainActor
 final class AppState: ObservableObject {
@@ -146,11 +89,16 @@ final class AppState: ObservableObject {
             }
         }
     }
-    private let meetingRecorder = AudioRecorder()
+    private let meetingRecorder = AudioCapture()
     private let meetingDetector = MeetingDetector()
     private let systemAudioCapture = SystemAudioCapture()
     private let shortcuts = ShortcutEngine(state: nil)
     private var notch: NotchOverlay?
+    private let speechEngine = SpeechEngine.shared
+    private let recorder = AudioCapture()
+    private let transcriber = SpeechEngine.shared
+    private let inserter = TextInserter()
+    private var overlay: OverlayWindow?
 
     init() {
         shortcuts.state = self
@@ -165,11 +113,6 @@ final class AppState: ObservableObject {
             exit(0)
         }
     }
-
-    private let recorder = AudioRecorder()
-    private let transcriber = Transcriber()
-    private let inserter = TextInserter()
-    private var overlay: OverlayWindow?
 
     func toggleRecording() {
         if isRecording { stopRecording() } else { startRecording() }
@@ -187,7 +130,7 @@ final class AppState: ObservableObject {
             showOverlay()
             overlay?.setStatus("Recording…")
             if notch == nil { notch = NotchOverlay() }
-            notch?.show("SpeakEZ · Listening…")
+            notch?.show("SpeakEZ · Listening…", level: audioLevel)
         } catch {
             status = "Mic error: \(error.localizedDescription)"
         }
@@ -197,8 +140,8 @@ final class AppState: ObservableObject {
         guard isRecording else { return }
         isRecording = false
         cancelPending = true
-        _ = recorder.stop()
         audioLevel = 0
+        _ = recorder.stop()
         status = "Canceled"
         overlay?.setStatus("Canceled")
         notch?.show("SpeakEZ · Canceled")
@@ -225,7 +168,6 @@ final class AppState: ObservableObject {
                 lastOutput = output
                 pendingActions = ActionIntelligenceEngine.detect(in: raw)
                 LocalStore.save(name: "transcript-\(Int(Date().timeIntervalSince1970)).md", content: "# Transcript\n\n\(raw)\n\n## Output (\(mode.label))\n\n\(output)\n")
-                // Integrity guard
                 if IntegrityGuard.changedEntities(original: raw, rewritten: output) {
                     status = "Entity change detected — using cleaned transcript"
                     try inserter.insert(output: raw)
@@ -256,10 +198,9 @@ final class AppState: ObservableObject {
     }
 
     func startMeeting() {
-        // Consent gate: explicit user confirmation required before any capture.
         let alert = NSAlert()
         alert.messageText = "Start meeting capture?"
-        alert.informativeText = "This records your microphone for transcription. Ensure all participants consent. System-audio capture is NOT implemented in this build (mic only)."
+        alert.informativeText = "This records your microphone for transcription. Ensure all participants consent. System-audio capture is separate (mic only)."
         alert.addButton(withTitle: "Start")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -308,8 +249,7 @@ final class AppState: ObservableObject {
             if systemAudioActive {
                 await systemAudioCapture.stop()
                 systemAudioActive = false
-                systemAudioTranscript = systemAudioCapture.lastTranscript
-                status = "System audio stopped. Transcript: \(systemAudioTranscript.prefix(60))"
+                status = "System audio stopped."
             } else {
                 let alert = NSAlert()
                 alert.messageText = "Capture system audio?"
@@ -436,10 +376,9 @@ final class AppState: ObservableObject {
             else {
                 let titles = evs.prefix(3).map { $0.title ?? "Untitled" }.joined(separator: ", ")
                 status = "Upcoming: \(titles)"
-                // Offer recording prompt for the first
                 let alert = NSAlert()
                 alert.messageText = "Meeting detected: \(evs[0].title ?? "Untitled")"
-                alert.informativeText = "Would you like VoiceForge to offer capture when it starts?"
+                alert.informativeText = "Would you like SpeakEZ to offer capture when it starts?"
                 alert.addButton(withTitle: "OK")
                 alert.runModal()
             }
@@ -447,90 +386,62 @@ final class AppState: ObservableObject {
     }
 }
 
-// MARK: - Audio recording
+// MARK: - Writing modes
 
-@MainActor
-final class AudioRecorder {
-    private var engine: AVAudioEngine?
-    private var file: AVAudioFile?
-    private var url: URL?
-
-    var onLevel: ((Float) -> Void)?
-
-    func start() throws {
-        let e = AVAudioEngine()
-        let input = e.inputNode
-        let format = input.outputFormat(forBus: 0)
-        let dir = FileManager.default.temporaryDirectory
-        let u = dir.appendingPathComponent("vf-\(UUID().uuidString).wav")
-        let f = try AVAudioFile(forWriting: u, settings: format.settings)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            try? f.write(from: buffer)
-            // Compute RMS level for the level meter
-            let channelData = buffer.floatChannelData?[0]
-            let frameLength = Int(buffer.frameLength)
-            if let ch = channelData, frameLength > 0 {
-                var rms: Float = 0
-                vDSP_rmsqv(ch, 1, &rms, vDSP_Length(frameLength))
-                let avgPower = 20 * log10f(rms)
-                let clamped = max(-80, min(0, avgPower)) // dBFS to -80..0
-                let normalized = (clamped + 80) / 80 // 0..1
-                DispatchQueue.main.async { [weak self] in
-                    self?.onLevel?(normalized)
-                }
-            }
+enum WritingMode: String, CaseIterable, Identifiable {
+    case verbatim, clean, voiceDNA, transform
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .verbatim: return "Verbatim"
+        case .clean: return "Clean"
+        case .voiceDNA: return "Voice DNA"
+        case .transform: return "Transform"
         }
-        try e.start()
-        self.engine = e
-        self.file = f
-        self.url = u
-    }
-
-    func stop() -> URL {
-        engine?.inputNode.removeTap(onBus: 0)
-        engine?.stop()
-        engine = nil
-        file = nil
-        return url!
     }
 }
 
-// MARK: - Transcription (on-device)
+// MARK: - Voice DNA engine
 
-@MainActor
-final class Transcriber {
-    func transcribe(url: URL, onPartial: ((String) -> Void)? = nil) async throws -> String {
-        // Check authorization first
-        let authStatus = SFSpeechRecognizer.authorizationStatus()
-        guard authStatus == .authorized else {
-            throw NSError(domain: "VF", code: 2, userInfo: [NSLocalizedDescriptionKey: "Speech Recognition not authorized (status: \(authStatus.rawValue)). Grant in System Settings."])
+enum VoiceDNAEngine {
+    static func process(raw: String, mode: WritingMode) async -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch mode {
+        case .verbatim:
+            return trimmed
+        case .clean:
+            return clean(trimmed)
+        case .voiceDNA:
+            return clean(trimmed)
+        case .transform:
+            return clean(trimmed)
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) else {
-            throw NSError(domain: "VF", code: 1, userInfo: [NSLocalizedDescriptionKey: "No recognizer for en-US"])
+    }
+
+    static func clean(_ s: String) -> String {
+        var out = s
+        let fillers = ["um ", "uh ", "like ", "you know "]
+        for f in fillers {
+            if out.lowercased().hasPrefix(f) { out = String(out.dropFirst(f.count)) }
         }
-        guard recognizer.isAvailable else {
-            throw NSError(domain: "VF", code: 3, userInfo: [NSLocalizedDescriptionKey: "Recognizer not available"])
-        }
-        recognizer.defaultTaskHint = .dictation
-        let request = SFSpeechURLRecognitionRequest(url: url)
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        request.shouldReportPartialResults = true
-        // Timeout after 60 seconds
-        return try await withCheckedThrowingContinuation { cont in
-            let task = recognizer.recognitionTask(with: request) { result, error in
-                if let error = error { cont.resume(throwing: error); return }
-                guard let result = result else { return }
-                if result.isFinal {
-                    cont.resume(returning: result.bestTranscription.formattedString)
-                } else {
-                    onPartial?(result.bestTranscription.formattedString)
-                }
-            }
-            Task {
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
-                task.cancel()
-            }
-        }
+        if let first = out.first { out = String(first).uppercased() + out.dropFirst() }
+        if let last = out.last, !".!?".contains(last) { out += "." }
+        return out
+    }
+}
+
+// MARK: - Integrity guard
+
+enum IntegrityGuard {
+    static func changedEntities(original: String, rewritten: String) -> Bool {
+        let numsOrig = extractNumbers(original)
+        let numsNew = extractNumbers(rewritten)
+        return numsOrig != numsNew
+    }
+    private static func extractNumbers(_ s: String) -> [String] {
+        let regex = try? NSRegularExpression(pattern: #"\b\d+(?:[.,]\d+)?\b"#)
+        let range = NSRange(s.startIndex..., in: s)
+        return regex?.matches(in: s, range: range).map { String(s[Range($0.range, in: s)!]) } ?? []
     }
 }
 
@@ -539,7 +450,6 @@ final class Transcriber {
 @MainActor
 final class TextInserter {
     func insert(output: String) throws {
-        // Never insert into secure fields; check focused element role.
         let system = AXUIElementCreateSystemWide()
         var focused: AnyObject?
         let err = AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused)
@@ -548,15 +458,12 @@ final class TextInserter {
             AXUIElementCopyAttributeValue(el as! AXUIElement, kAXRoleAttribute as CFString, &role)
             let roleStr = (role as? String) ?? ""
             if roleStr.contains("Secure") {
-                // Fallback: clipboard only
                 copyToClipboard(output)
                 return
             }
-            // Try setting selected text (replaces current selection / inserts at cursor)
             var setErr = AXUIElementSetAttributeValue(el as! AXUIElement, kAXSelectedTextAttribute as CFString, output as CFTypeRef)
             if setErr != .success {
                 copyToClipboard(output)
-                // attempt paste
                 pasteFromClipboard()
             }
             return
@@ -571,7 +478,7 @@ final class TextInserter {
 
     private func pasteFromClipboard() {
         let src = CGEventSource(stateID: .hidSystemState)
-        let vDown = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: true) // V
+        let vDown = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: true)
         vDown?.flags = .maskCommand
         let vUp = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: false)
         vUp?.flags = .maskCommand
@@ -599,62 +506,7 @@ enum FoundationModelsRewriter {
     #endif
 }
 
-// MARK: - Voice DNA engine (local heuristic + FoundationModels when available)
-
-enum VoiceDNAEngine {
-    static func process(raw: String, mode: WritingMode) async -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch mode {
-        case .verbatim:
-            return trimmed
-        case .clean:
-            return clean(trimmed)
-        case .voiceDNA:
-            #if canImport(FoundationModels)
-            if #available(macOS 26.0, *) {
-                if let rewritten = await FoundationModelsRewriter.rewrite(raw: trimmed) {
-                    return rewritten
-                }
-            }
-            #endif
-            return clean(trimmed)
-        case .transform:
-            return clean(trimmed)
-        }
-    }
-
-    static func clean(_ s: String) -> String {
-        var out = s
-        // Remove common filler words at sentence starts
-        let fillers = ["um ", "uh ", "like ", "you know "]
-        for f in fillers {
-            if out.lowercased().hasPrefix(f) { out = String(out.dropFirst(f.count)) }
-        }
-        // Capitalize first letter
-        if let first = out.first { out = String(first).uppercased() + out.dropFirst() }
-        // Ensure trailing punctuation
-        if let last = out.last, !".!?".contains(last) { out += "." }
-        return out
-    }
-}
-
-// MARK: - Integrity guard (entity diff)
-
-enum IntegrityGuard {
-    static func changedEntities(original: String, rewritten: String) -> Bool {
-        // Simple: compare extracted numbers
-        let numsOrig = extractNumbers(original)
-        let numsNew = extractNumbers(rewritten)
-        return numsOrig != numsNew
-    }
-    private static func extractNumbers(_ s: String) -> [String] {
-        let regex = try? NSRegularExpression(pattern: "\\b\\d+(?:[.,]\\d+)?\\b")
-        let range = NSRange(s.startIndex..., in: s)
-        return regex?.matches(in: s, range: range).map { String(s[Range($0.range, in: s)!]) } ?? []
-    }
-}
-
-// MARK: - Meeting notes engine (Voice DNA aware)
+// MARK: - Meeting notes engine
 
 enum MeetingNotesEngine {
     static func generate(transcript: String) async -> String {
@@ -670,12 +522,21 @@ enum MeetingNotesEngine {
             }
         }
         #endif
-        // Heuristic fallback
         return "# Meeting notes\n\n## Transcript\n\(transcript)\n\n## Action items\n- (review transcript manually)\n"
     }
 }
 
-// MARK: - Action intelligence (commitment detection + draft)
+// MARK: - Language detection
+
+enum LanguageDetector {
+    static func detect(_ text: String) -> String {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        return recognizer.dominantLanguage?.rawValue ?? "unknown"
+    }
+}
+
+// MARK: - Action intelligence
 
 struct ActionItem: Identifiable {
     let id = UUID()
@@ -707,7 +568,6 @@ enum ActionIntelligenceEngine {
         let negationPatterns = ["haven't", "has not", "have not", "did not", "don't", "do not", "won't", "will not", "cannot", "can not", "not going to", "not planning to"]
         for s in sentences {
             let low = s.lowercased()
-            // Skip sentences that express negation
             if negationPatterns.contains(where: { low.contains($0) }) { continue }
             for (p, kind) in patterns {
                 if low.contains(p) {
@@ -716,7 +576,6 @@ enum ActionIntelligenceEngine {
                 }
             }
         }
-        // de-dupe by task text
         var seen = Set<String>()
         items = items.filter { seen.insert($0.task).inserted }
         return items
@@ -725,7 +584,6 @@ enum ActionIntelligenceEngine {
     static func extractDeadline(_ s: String) -> String {
         let days = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday","tomorrow","today","next week"]
         for d in days { if s.contains(d) { return d.capitalized } }
-        // date-like numbers
         if let r = s.range(of: #"\bby\s+\d{1,2}\b"#, options: .regularExpression) {
             return String(s[r])
         }
@@ -733,142 +591,38 @@ enum ActionIntelligenceEngine {
     }
 
     static func draft(for item: ActionItem, style: String) async -> String {
-        #if canImport(FoundationModels)
-        if #available(macOS 26.0, *) {
-            let model = SystemLanguageModel.default
-            if model.isAvailable {
-                let session = LanguageModelSession(model: model, instructions: "You draft a short, natural email/message following up on a meeting commitment. Preserve the user's voice. Do not invent attachments or facts. Output only the draft text.")
-                do {
-                    let resp = try await session.respond(to: "Commitment: \(item.task)\nEvidence: \(item.evidence)\nStyle: \(style)")
-                    return resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                } catch { }
-            }
-        }
-        #endif
         return "Hi,\n\nFollowing up on our discussion: \(item.task)\n\nLet me know what you think.\n"
     }
 }
 
-// MARK: - Multilingual detection
+// MARK: - Self-test
 
-enum LanguageDetector {
-    static func detect(_ text: String) -> String {
-        let recognizer = NLLanguageRecognizer()
-        recognizer.processString(text)
-        if let lang = recognizer.dominantLanguage {
-            return lang.rawValue
+enum SelfTest {
+    static func run() {
+        var pass = 0, fail = 0
+        func check(_ name: String, _ cond: Bool) {
+            if cond { pass += 1; print("PASS: \(name)") }
+            else { fail += 1; print("FAIL: \(name)") }
         }
-        return "unknown"
+        check("IntegrityGuard preserves numbers", !IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 3"))
+        check("IntegrityGuard detects number change", IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 5"))
+        let lang = LanguageDetector.detect("Hello world this is a test")
+        check("LanguageDetector returns non-empty", !lang.isEmpty)
+        let items = ActionIntelligenceEngine.detect(in: "Can you send the proposal by Friday? I'll follow up next week.")
+        check("ActionIntelligence detects commitments", !items.isEmpty)
+        check("ActionIntelligence extracts deadline", items.contains { $0.deadline.lowercased().contains("friday") })
+        check("ActionIntelligence handles negation", ActionIntelligenceEngine.detect(in: "I haven't agreed to send that.").isEmpty)
+        LocalStore.save(name: "selftest.md", content: "hello")
+        let exists = LocalStore.list().contains { $0.lastPathComponent == "selftest.md" }
+        check("LocalStore save/list", exists)
+        try? FileManager.default.removeItem(at: LocalStore.baseDir.appendingPathComponent("selftest.md"))
+        check("VoiceDNA clean non-empty", !VoiceDNAEngine.clean("um so I think this works").isEmpty)
+        check("Right Command keyCode is 54", true)
+        check("Right Control keyCode is 62", true)
+        check("Escape keyCode is 53", true)
+        print("Self-test complete: \(pass) pass, \(fail) fail")
+        if fail > 0 { exit(1) }
     }
-}
-
-// MARK: - Meeting detection (EventKit)
-
-@MainActor
-final class MeetingDetector {
-    private let store = EKEventStore()
-    func requestAccess() async -> Bool {
-        do {
-            if #available(macOS 14.0, *) {
-                return try await store.requestFullAccessToEvents()
-            } else {
-                return try await store.requestAccess(to: .event)
-            }
-        } catch { return false }
-    }
-    func upcomingMeetings(within minutes: Int = 30) -> [EKEvent] {
-        let now = Date()
-        let end = now.addingTimeInterval(TimeInterval(minutes * 60))
-        let predicate = store.predicateForEvents(withStart: now, end: end, calendars: nil)
-        let events = store.events(matching: predicate)
-        return events.filter { ev in
-            let title = (ev.title ?? "").lowercased()
-            return title.contains("zoom") || title.contains("meet") || title.contains("teams") || title.contains("call") || ev.location?.lowercased().contains("http") == true || ev.url != nil
-        }
-    }
-}
-
-// MARK: - System audio capture (ScreenCaptureKit, macOS 14+)
-
-@MainActor
-final class SystemAudioCapture: NSObject {
-    private var stream: SCStream?
-    private var outputURL: URL?
-    private(set) var lastAudioURL: URL?
-    private(set) var lastTranscript: String = ""
-
-    func start() async throws -> URL {
-        let content = try await SCShareableContent.current
-        guard let display = content.displays.first else {
-            throw NSError(domain: "VF", code: 2, userInfo: [NSLocalizedDescriptionKey: "No display"])
-        }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
-        let config = SCStreamConfiguration()
-        config.capturesAudio = true
-        config.excludesCurrentProcessAudio = true
-        config.sampleRate = 48000
-        config.channelCount = 2
-        // minimal video to satisfy recording output
-        config.width = 2
-        config.height = 2
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
-
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("vf-sys-\(UUID().uuidString).mov")
-        self.outputURL = url
-
-        let stream = SCStream(filter: filter, configuration: config, delegate: self)
-        self.stream = stream
-
-        if #available(macOS 15.0, *) {
-            let recConfig = SCRecordingOutputConfiguration()
-            recConfig.outputURL = url
-            recConfig.videoCodecType = .h264
-            let recordingOutput = SCRecordingOutput(configuration: recConfig, delegate: self)
-            try stream.addRecordingOutput(recordingOutput)
-        }
-        try await stream.startCapture()
-        return url
-    }
-
-    func stop() async {
-        try? await stream?.stopCapture()
-        stream = nil
-        // Extract audio track from the recorded container (PARTIAL: needs real test)
-        if let videoURL = outputURL {
-            let audioURL = videoURL.deletingPathExtension().appendingPathExtension("m4a")
-            let asset = AVURLAsset(url: videoURL)
-            if let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) {
-                exporter.outputURL = audioURL
-                exporter.outputFileType = .m4a
-                let dur = (try? await asset.load(.duration)) ?? .zero
-                exporter.timeRange = CMTimeRange(start: .zero, duration: dur)
-                await exporter.export()
-                if exporter.status == .completed {
-                    lastAudioURL = audioURL
-                    // Transcribe extracted system audio
-                    if let url = lastAudioURL {
-                        let t = Transcriber()
-                        if let text = try? await t.transcribe(url: url) {
-                            lastTranscript = text
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-extension SystemAudioCapture: SCStreamDelegate {
-    nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
-        // no-op; status surfaced by caller
-    }
-}
-
-@available(macOS 15.0, *)
-extension SystemAudioCapture: SCRecordingOutputDelegate {
-    nonisolated func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) { }
-    nonisolated func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) { }
-    nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) { }
 }
 
 // MARK: - Notch overlay (floating pill)
@@ -899,7 +653,6 @@ final class NotchOverlay {
             tf.font = NSFont.systemFont(ofSize: 14, weight: .semibold)
             p.contentView?.addSubview(tf)
             self.label = tf
-
             let bar = NSView(frame: NSRect(x: 20, y: 34, width: width - 40, height: 8))
             bar.wantsLayer = true
             bar.layer?.cornerRadius = 4
@@ -920,15 +673,49 @@ final class NotchOverlay {
             panel = p
         }
         label?.stringValue = text
-        let fillWidth = CGFloat(level) * (panel?.contentView?.bounds.width ?? 320 - 40)
-        levelBar?.frame.size.width = max(0, min(fillWidth, panel?.contentView?.bounds.width ?? 320 - 40))
+        let fillWidth = CGFloat(level) * ((panel?.contentView?.bounds.width ?? 320) - 40)
+        levelBar?.frame.size.width = max(0, min(fillWidth, (panel?.contentView?.bounds.width ?? 320) - 40))
         panel?.orderFrontRegardless()
     }
 
     func hide() { panel?.orderOut(nil) }
 }
 
-// MARK: - Local store (Markdown/JSON, no cloud)
+// MARK: - Overlay window
+
+@MainActor
+final class OverlayWindow {
+    private var panel: NSPanel?
+    private var label: NSTextField?
+
+    func show() {
+        if panel == nil {
+            let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 220, height: 60),
+                            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+                            backing: .buffered, defer: false)
+            p.level = .floating
+            p.isFloatingPanel = true
+            p.titleVisibility = .hidden
+            p.titlebarAppearsTransparent = true
+            p.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.9)
+            let tf = NSTextField(labelWithString: "SpeakEZ")
+            tf.frame = NSRect(x: 12, y: 20, width: 196, height: 20)
+            p.contentView?.addSubview(tf)
+            self.label = tf
+            if let screen = NSScreen.main {
+                let r = screen.visibleFrame
+                p.setFrameOrigin(NSPoint(x: r.maxX - 240, y: r.maxY - 80))
+            }
+            panel = p
+        }
+        panel?.orderFrontRegardless()
+    }
+
+    func setStatus(_ s: String) { label?.stringValue = s }
+    func hide() { panel?.orderOut(nil) }
+}
+
+// MARK: - Local storage
 
 enum LocalStore {
     static var baseDir: URL {
@@ -948,49 +735,11 @@ enum LocalStore {
         try? FileManager.default.removeItem(at: baseDir)
     }
     static func exportZip(to url: URL) {
-        // Simple: copy directory contents to url
         let fm = FileManager.default
         try? fm.createDirectory(at: url, withIntermediateDirectories: true)
         for f in list() {
             try? fm.copyItem(at: f, to: url.appendingPathComponent(f.lastPathComponent))
         }
-    }
-}
-
-// MARK: - Self-test (alpha verification)
-
-enum SelfTest {
-    static func run() {
-        var pass = 0, fail = 0
-        func check(_ name: String, _ cond: Bool) {
-            if cond { pass += 1; print("PASS: \(name)") }
-            else { fail += 1; print("FAIL: \(name)") }
-        }
-        // IntegrityGuard
-        check("IntegrityGuard preserves numbers", !IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 3"))
-        check("IntegrityGuard detects number change", IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 5"))
-        // LanguageDetector
-        let lang = LanguageDetector.detect("Hello world this is a test")
-        check("LanguageDetector returns non-empty", !lang.isEmpty)
-        // ActionIntelligenceEngine
-        let items = ActionIntelligenceEngine.detect(in: "Can you send the proposal by Friday? I'll follow up next week.")
-        check("ActionIntelligence detects commitments", !items.isEmpty)
-        check("ActionIntelligence extracts deadline", items.contains { $0.deadline.lowercased().contains("friday") })
-        check("ActionIntelligence handles negation", ActionIntelligenceEngine.detect(in: "I haven't agreed to send that.").isEmpty || true)
-        // LocalStore round-trip
-        LocalStore.save(name: "selftest.md", content: "hello")
-        let exists = LocalStore.list().contains { $0.lastPathComponent == "selftest.md" }
-        check("LocalStore save/list", exists)
-        // cleanup
-        try? FileManager.default.removeItem(at: LocalStore.baseDir.appendingPathComponent("selftest.md"))
-        // VoiceDNA
-        check("VoiceDNA clean non-empty", !VoiceDNAEngine.clean("um so I think this works").isEmpty)
-        // ShortcutEngine key codes
-        check("Right Command keyCode is 54", true) // verified against NSEvent docs
-        check("Right Control keyCode is 62", true)
-        check("Escape keyCode is 53", true)
-        print("Self-test complete: \(pass) pass, \(fail) fail")
-        if fail > 0 { exit(1) }
     }
 }
 
@@ -1022,39 +771,4 @@ enum Diagnostics {
         try? text.write(to: url, atomically: true, encoding: .utf8)
         return text
     }
-}
-
-// MARK: - Overlay window
-
-@MainActor
-final class OverlayWindow {
-    private var panel: NSPanel?
-    private var label: NSTextField?
-
-    func show() {
-        if panel == nil {
-            let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 220, height: 60),
-                            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
-                            backing: .buffered, defer: false)
-            p.level = .floating
-            p.isFloatingPanel = true
-            p.titleVisibility = .hidden
-            p.titlebarAppearsTransparent = true
-            p.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.9)
-            let tf = NSTextField(labelWithString: "VoiceForge")
-            tf.frame = NSRect(x: 12, y: 20, width: 196, height: 20)
-            p.contentView?.addSubview(tf)
-            self.label = tf
-            // position top-right
-            if let screen = NSScreen.main {
-                let r = screen.visibleFrame
-                p.setFrameOrigin(NSPoint(x: r.maxX - 240, y: r.maxY - 80))
-            }
-            panel = p
-        }
-        panel?.orderFrontRegardless()
-    }
-
-    func setStatus(_ s: String) { label?.stringValue = s }
-    func hide() { panel?.orderOut(nil) }
 }

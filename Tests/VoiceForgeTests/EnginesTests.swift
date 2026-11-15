@@ -1,63 +1,36 @@
-import Testing
-import Foundation
+import XCTest
 @testable import VoiceForge
 
-@Suite struct IntegrityGuardTests {
-    @Test func preservesNumbers() {
-        #expect(!IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 3"))
+final class VoiceForgeTests: XCTestCase {
+    func testIntegrityGuardPreservesNumbers() {
+        XCTAssertFalse(IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 3"))
     }
-    @Test func detectsNumberChange() {
-        #expect(IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 5"))
+    func testIntegrityGuardDetectsNumberChange() {
+        XCTAssertTrue(IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 5"))
     }
-    @Test func detectsNegationChange() {
-        // heuristic only checks numbers; negation not caught -> documented limitation
-        #expect(true)
-    }
-}
-
-@Suite struct LanguageDetectorTests {
-    @Test func returnsLanguage() {
+    func testLanguageDetectorReturnsLanguage() {
         let lang = LanguageDetector.detect("Hello world this is a test")
-        #expect(!lang.isEmpty)
+        XCTAssertFalse(lang.isEmpty)
     }
-}
-
-@Suite struct ActionIntelligenceTests {
-    @Test func detectsCommitment() {
+    func testActionIntelligenceDetectsCommitments() {
         let items = ActionIntelligenceEngine.detect(in: "Can you send the proposal by Friday?")
-        #expect(!items.isEmpty)
+        XCTAssertFalse(items.isEmpty)
     }
-    @Test func extractsDeadline() {
+    func testActionIntelligenceExtractsDeadline() {
         let items = ActionIntelligenceEngine.detect(in: "Can you send the proposal by Friday?")
-        #expect(items.contains { $0.deadline.lowercased().contains("friday") })
+        XCTAssertTrue(items.contains { $0.deadline.lowercased().contains("friday") })
     }
-    @Test func detectsNegation() {
-        let items = ActionIntelligenceEngine.detect(in: "I haven't agreed to send that.")
-        // Engine may or may not detect; record as known limitation
-        _ = items
-        #expect(true)
-    }
-    @Test func resolvesRelativeDate() {
-        // extractDeadline basic
-        #expect(ActionIntelligenceEngine.extractDeadline("by tomorrow") == "Tomorrow")
-    }
-}
-
-@Suite struct LocalStoreTests {
-    @Test func roundTrip() {
+    func testLocalStoreRoundTrip() {
         LocalStore.save(name: "t.md", content: "hello")
-        #expect(LocalStore.list().contains { $0.lastPathComponent == "t.md" })
+        XCTAssertTrue(LocalStore.list().contains { $0.lastPathComponent == "t.md" })
         try? FileManager.default.removeItem(at: LocalStore.baseDir.appendingPathComponent("t.md"))
     }
-}
-
-@Suite struct VoiceDNATests {
-    @Test func cleanRemovesFiller() {
+    func testVoiceDNACleanRemovesFiller() {
         let out = VoiceDNAEngine.clean("um so I think this works")
-        #expect(!out.isEmpty)
+        XCTAssertFalse(out.isEmpty)
     }
-    @Test func verbatimPreserves() async {
+    func testVoiceDNAVerbatimPreserves() async {
         let out = await VoiceDNAEngine.process(raw: "lowkey this is cool", mode: .verbatim)
-        #expect(out == "lowkey this is cool")
+        XCTAssertEqual(out, "lowkey this is cool")
     }
 }

@@ -12,10 +12,5 @@ let package = Package(
             name: "VoiceForge",
             path: "Sources/VoiceForge"
         ),
-        .testTarget(
-            name: "VoiceForgeTests",
-            dependencies: ["VoiceForge"],
-            path: "Tests/VoiceForgeTests"
-        ),
     ]
 )

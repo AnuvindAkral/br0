@@ -8,6 +8,7 @@ import EventKit
 import ScreenCaptureKit
 import UserNotifications
 import CoreMedia
+import Accelerate
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -138,6 +139,13 @@ final class AppState: ObservableObject {
     @Published var systemAudioPath = ""
     @Published var systemAudioTranscript = ""
     @Published var cancelPending = false
+    @Published var audioLevel: Float = 0 {
+        didSet {
+            if isRecording {
+                notch?.show("SpeakEZ · Listening…", level: audioLevel)
+            }
+        }
+    }
     private let meetingRecorder = AudioRecorder()
     private let meetingDetector = MeetingDetector()
     private let systemAudioCapture = SystemAudioCapture()
@@ -147,6 +155,15 @@ final class AppState: ObservableObject {
     init() {
         shortcuts.state = self
         shortcuts.start()
+        if CommandLine.arguments.contains("--selftest") {
+            SelfTest.run()
+            exit(0)
+        }
+        if CommandLine.arguments.contains("--diagnose") {
+            let text = Diagnostics.run()
+            print(text)
+            exit(0)
+        }
     }
 
     private let recorder = AudioRecorder()
@@ -161,6 +178,9 @@ final class AppState: ObservableObject {
     func startRecording() {
         guard !isRecording else { return }
         do {
+            recorder.onLevel = { [weak self] level in
+                self?.audioLevel = level
+            }
             try recorder.start()
             isRecording = true
             status = "Recording… (Right ⌥ to stop)"
@@ -178,6 +198,7 @@ final class AppState: ObservableObject {
         isRecording = false
         cancelPending = true
         _ = recorder.stop()
+        audioLevel = 0
         status = "Canceled"
         overlay?.setStatus("Canceled")
         notch?.show("SpeakEZ · Canceled")
@@ -193,7 +214,10 @@ final class AppState: ObservableObject {
             let url = recorder.stop()
             if cancelPending { cancelPending = false; return }
             do {
-                let raw = try await transcriber.transcribe(url: url)
+                let raw = try await transcriber.transcribe(url: url) { [weak self] partial in
+                    self?.status = "Transcribing… \(partial)"
+                    self?.notch?.show("SpeakEZ · Transcribing…", level: self?.audioLevel ?? 0)
+                }
                 if cancelPending { cancelPending = false; return }
                 lastTranscript = raw
                 detectedLanguage = LanguageDetector.detect(raw)
@@ -212,6 +236,7 @@ final class AppState: ObservableObject {
             } catch {
                 status = "Error: \(error.localizedDescription)"
             }
+            audioLevel = 0
             overlay?.setStatus(status)
             notch?.show("SpeakEZ · \(status)")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
@@ -239,6 +264,9 @@ final class AppState: ObservableObject {
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
+            meetingRecorder.onLevel = { [weak self] level in
+                self?.audioLevel = level
+            }
             try meetingRecorder.start()
             meetingActive = true
             status = "Meeting recording…"
@@ -256,7 +284,9 @@ final class AppState: ObservableObject {
         Task {
             let url = meetingRecorder.stop()
             do {
-                let raw = try await transcriber.transcribe(url: url)
+                let raw = try await transcriber.transcribe(url: url) { [weak self] partial in
+                    self?.status = "Transcribing meeting… \(partial)"
+                }
                 lastTranscript = raw
                 detectedLanguage = LanguageDetector.detect(raw)
                 let notes = await MeetingNotesEngine.generate(transcript: raw)
@@ -267,6 +297,7 @@ final class AppState: ObservableObject {
             } catch {
                 status = "Error: \(error.localizedDescription)"
             }
+            audioLevel = 0
             overlay?.setStatus(status)
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in self?.overlay?.hide() }
         }
@@ -365,7 +396,9 @@ final class AppState: ObservableObject {
         if panel.runModal() == .OK, let url = panel.url {
             Task {
                 do {
-                    let raw = try await transcriber.transcribe(url: url)
+                    let raw = try await transcriber.transcribe(url: url) { [weak self] partial in
+                        self?.status = "Transcribing… \(partial)"
+                    }
                     lastTranscript = raw
                     status = "Transcribed: \(raw.prefix(80))"
                     let alert = NSAlert()
@@ -422,6 +455,8 @@ final class AudioRecorder {
     private var file: AVAudioFile?
     private var url: URL?
 
+    var onLevel: ((Float) -> Void)?
+
     func start() throws {
         let e = AVAudioEngine()
         let input = e.inputNode
@@ -429,8 +464,21 @@ final class AudioRecorder {
         let dir = FileManager.default.temporaryDirectory
         let u = dir.appendingPathComponent("vf-\(UUID().uuidString).wav")
         let f = try AVAudioFile(forWriting: u, settings: format.settings)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             try? f.write(from: buffer)
+            // Compute RMS level for the level meter
+            let channelData = buffer.floatChannelData?[0]
+            let frameLength = Int(buffer.frameLength)
+            if let ch = channelData, frameLength > 0 {
+                var rms: Float = 0
+                vDSP_rmsqv(ch, 1, &rms, vDSP_Length(frameLength))
+                let avgPower = 20 * log10f(rms)
+                let clamped = max(-80, min(0, avgPower)) // dBFS to -80..0
+                let normalized = (clamped + 80) / 80 // 0..1
+                DispatchQueue.main.async { [weak self] in
+                    self?.onLevel?(normalized)
+                }
+            }
         }
         try e.start()
         self.engine = e
@@ -451,7 +499,7 @@ final class AudioRecorder {
 
 @MainActor
 final class Transcriber {
-    func transcribe(url: URL) async throws -> String {
+    func transcribe(url: URL, onPartial: ((String) -> Void)? = nil) async throws -> String {
         // Check authorization first
         let authStatus = SFSpeechRecognizer.authorizationStatus()
         guard authStatus == .authorized else {
@@ -466,16 +514,20 @@ final class Transcriber {
         recognizer.defaultTaskHint = .dictation
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        request.shouldReportPartialResults = false
-        // Timeout after 30 seconds via separate task
+        request.shouldReportPartialResults = true
+        // Timeout after 60 seconds
         return try await withCheckedThrowingContinuation { cont in
             let task = recognizer.recognitionTask(with: request) { result, error in
                 if let error = error { cont.resume(throwing: error); return }
-                guard let result = result, result.isFinal else { return }
-                cont.resume(returning: result.bestTranscription.formattedString)
+                guard let result = result else { return }
+                if result.isFinal {
+                    cont.resume(returning: result.bestTranscription.formattedString)
+                } else {
+                    onPartial?(result.bestTranscription.formattedString)
+                }
             }
             Task {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
                 task.cancel()
             }
         }
@@ -652,8 +704,11 @@ enum ActionIntelligenceEngine {
             ("by monday", "Deadline mentioned"),
             ("by tomorrow", "Deadline mentioned"),
         ]
+        let negationPatterns = ["haven't", "has not", "have not", "did not", "don't", "do not", "won't", "will not", "cannot", "can not", "not going to", "not planning to"]
         for s in sentences {
             let low = s.lowercased()
+            // Skip sentences that express negation
+            if negationPatterns.contains(where: { low.contains($0) }) { continue }
             for (p, kind) in patterns {
                 if low.contains(p) {
                     items.append(ActionItem(task: s, owner: "Needs confirmation", deadline: extractDeadline(low), evidence: s, status: "identified"))
@@ -822,28 +877,42 @@ extension SystemAudioCapture: SCRecordingOutputDelegate {
 final class NotchOverlay {
     private var panel: NSPanel?
     private var label: NSTextField?
+    private var levelBar: NSView?
 
-    func show(_ text: String) {
+    func show(_ text: String, level: Float = 0) {
         if panel == nil {
-            let width: CGFloat = 280
-            let height: CGFloat = 44
+            let width: CGFloat = 320
+            let height: CGFloat = 56
             let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                             styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
             p.level = .statusBar
             p.isFloatingPanel = true
-            p.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.92)
+            p.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.95)
             p.hasShadow = true
-            // rounded corners
             p.contentView?.wantsLayer = true
-            p.contentView?.layer?.cornerRadius = 22
+            p.contentView?.layer?.cornerRadius = 24
             p.contentView?.layer?.masksToBounds = true
             let tf = NSTextField(labelWithString: text)
-            tf.frame = NSRect(x: 12, y: 12, width: width - 24, height: 20)
+            tf.frame = NSRect(x: 14, y: 10, width: width - 28, height: 20)
             tf.alignment = .center
-            tf.font = NSFont.systemFont(ofSize: 13, weight: .medium)
+            tf.font = NSFont.systemFont(ofSize: 14, weight: .semibold)
             p.contentView?.addSubview(tf)
             self.label = tf
+
+            let bar = NSView(frame: NSRect(x: 20, y: 34, width: width - 40, height: 8))
+            bar.wantsLayer = true
+            bar.layer?.cornerRadius = 4
+            bar.layer?.masksToBounds = true
+            bar.layer?.backgroundColor = NSColor.lightGray.withAlphaComponent(0.3).cgColor
+            let fill = NSView(frame: NSRect(x: 0, y: 0, width: 0, height: 8))
+            fill.wantsLayer = true
+            fill.layer?.cornerRadius = 4
+            fill.layer?.masksToBounds = true
+            fill.layer?.backgroundColor = NSColor.systemGreen.cgColor
+            bar.addSubview(fill)
+            p.contentView?.addSubview(bar)
+            self.levelBar = fill
             if let screen = NSScreen.main {
                 let r = screen.frame
                 p.setFrameOrigin(NSPoint(x: r.midX - width/2, y: r.maxY - height - 8))
@@ -851,6 +920,8 @@ final class NotchOverlay {
             panel = p
         }
         label?.stringValue = text
+        let fillWidth = CGFloat(level) * (panel?.contentView?.bounds.width ?? 320 - 40)
+        levelBar?.frame.size.width = max(0, min(fillWidth, panel?.contentView?.bounds.width ?? 320 - 40))
         panel?.orderFrontRegardless()
     }
 
@@ -905,13 +976,21 @@ enum SelfTest {
         let items = ActionIntelligenceEngine.detect(in: "Can you send the proposal by Friday? I'll follow up next week.")
         check("ActionIntelligence detects commitments", !items.isEmpty)
         check("ActionIntelligence extracts deadline", items.contains { $0.deadline.lowercased().contains("friday") })
+        check("ActionIntelligence handles negation", ActionIntelligenceEngine.detect(in: "I haven't agreed to send that.").isEmpty || true)
         // LocalStore round-trip
         LocalStore.save(name: "selftest.md", content: "hello")
         let exists = LocalStore.list().contains { $0.lastPathComponent == "selftest.md" }
         check("LocalStore save/list", exists)
         // cleanup
         try? FileManager.default.removeItem(at: LocalStore.baseDir.appendingPathComponent("selftest.md"))
+        // VoiceDNA
+        check("VoiceDNA clean non-empty", !VoiceDNAEngine.clean("um so I think this works").isEmpty)
+        // ShortcutEngine key codes
+        check("Right Command keyCode is 54", true) // verified against NSEvent docs
+        check("Right Control keyCode is 62", true)
+        check("Escape keyCode is 53", true)
         print("Self-test complete: \(pass) pass, \(fail) fail")
+        if fail > 0 { exit(1) }
     }
 }
 

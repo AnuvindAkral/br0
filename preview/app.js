@@ -1,65 +1,133 @@
-const original = "Bro, I was thinking about what you said yesterday. Lowkey, I feel like we should actually give this a shot.";
-const cleaned = "Bro, I was thinking about what you said yesterday. Lowkey, I feel like we should actually give this a shot.";
-const voicedna = "Bro, I was thinking about what you said yesterday. Lowkey, I feel like we should actually give this a shot.";
-const transform = "Hi,\n\nI was reflecting on our conversation yesterday and I think we should give this a try. Let me know what you think.\n\nBest";
+"use strict";
 
-const modeOutputs = { verbatim: original, clean: cleaned, voicedna: voicedna, transform: transform };
+const samplePrompt = "Draft Maya a short follow-up confirming what I owe her.";
+const sampleDraft = [
+  "Hi Maya,",
+  "",
+  "I’ll send you two options by Thursday so you have them for Friday’s team review.",
+  "",
+  "Thanks!",
+].join("\n");
 
-let currentMode = "verbatim";
-document.querySelectorAll(".mode").forEach(b => {
-  b.addEventListener("click", () => {
-    document.querySelectorAll(".mode").forEach(x => x.classList.remove("active"));
-    b.classList.add("active");
-    currentMode = b.dataset.mode;
-    document.getElementById("output").textContent = modeOutputs[currentMode];
-  });
+const excerpt = document.getElementById("excerpt");
+const attach = document.getElementById("attach");
+const sample = document.getElementById("sample");
+const composer = document.getElementById("composer");
+const prompt = document.getElementById("prompt");
+const context = document.getElementById("context-state");
+const contextText = document.getElementById("context-text");
+const ask = document.getElementById("ask");
+const result = document.getElementById("result");
+const resultTitle = document.getElementById("result-title");
+const receipt = document.getElementById("receipt-text");
+const draft = document.getElementById("draft");
+const copy = document.getElementById("copy");
+const discard = document.getElementById("discard");
+const reset = document.getElementById("reset");
+const feedback = document.getElementById("feedback");
+
+let attached = false;
+let draftRevision = 0;
+
+function announce(message) {
+  feedback.textContent = message;
+}
+
+function updateAsk() {
+  ask.disabled = !attached || prompt.value.trim() === "";
+}
+
+function updateAttachment() {
+  attach.setAttribute("aria-pressed", String(attached));
+  attach.textContent = attached ? "Remove excerpt" : "Attach excerpt";
+  context.dataset.attached = String(attached);
+  contextText.textContent = attached ? "Client call excerpt attached" : "No excerpt attached";
+  updateAsk();
+}
+
+function updateCopy() {
+  copy.disabled = draft.value.trim() === "";
+  copy.textContent = "Copy draft";
+}
+
+function clearResult() {
+  draftRevision += 1;
+  result.hidden = true;
+  result.querySelector("details").open = false;
+  receipt.textContent = "";
+  draft.value = "";
+  updateCopy();
+}
+
+attach.addEventListener("click", () => {
+  attached = !attached;
+  updateAttachment();
+  announce(attached ? "Client call excerpt attached." : "Client call excerpt removed.");
 });
 
-const dictateBtn = document.getElementById("dictateBtn");
-const status = document.getElementById("status");
-const notch = document.getElementById("notch");
-const notchText = document.getElementById("notchText");
-let recording = false;
-dictateBtn.addEventListener("click", () => {
-  recording = !recording;
-  if (recording) {
-    dictateBtn.textContent = "Stop dictation";
-    status.textContent = "Recording…";
-    notchText.textContent = "Listening…";
-    notch.style.background = "#0a0a0a";
-    document.getElementById("original").textContent = "—";
-    document.getElementById("output").textContent = "—";
+sample.addEventListener("click", () => {
+  if (prompt.value.trim() === "") {
+    prompt.value = samplePrompt;
+    updateAsk();
+    announce("Sample voice text loaded. You can edit your instruction.");
+    sample.classList.remove("sample-played");
+    requestAnimationFrame(() => sample.classList.add("sample-played"));
   } else {
-    dictateBtn.textContent = "Start dictation";
-    status.textContent = "Transcribing…";
-    notchText.textContent = "Processing…";
-    setTimeout(() => {
-      document.getElementById("original").textContent = original;
-      document.getElementById("output").textContent = modeOutputs[currentMode];
-      status.textContent = "Inserted";
-      notchText.textContent = "Ready";
-      setTimeout(() => { notchText.textContent = "SpeakEZ"; status.textContent = "Idle"; }, 1500);
-    }, 600);
+    announce("Your instruction is already filled in. Clear it to load the sample voice text.");
+  }
+  prompt.focus();
+});
+
+prompt.addEventListener("input", updateAsk);
+
+composer.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (ask.disabled) return;
+
+  // The preview uses one prepared response for this sample transcript.
+  draftRevision += 1;
+  receipt.textContent = excerpt.textContent;
+  draft.value = sampleDraft;
+  result.hidden = false;
+  result.querySelector("details").open = true;
+  updateCopy();
+  resultTitle.focus();
+  announce("Prepared draft ready. The exact attached excerpt is shown in the context receipt.");
+});
+
+draft.addEventListener("input", () => {
+  draftRevision += 1;
+  updateCopy();
+});
+
+copy.addEventListener("click", async () => {
+  const revision = draftRevision;
+  const value = draft.value;
+  try {
+    await navigator.clipboard.writeText(value);
+    if (revision !== draftRevision) return;
+    copy.textContent = "Copied";
+    announce("Draft copied to the clipboard.");
+  } catch {
+    if (revision !== draftRevision) return;
+    draft.focus();
+    draft.select();
+    announce("Draft selected. Use your keyboard’s copy command.");
+    copy.textContent = "Copy unavailable";
   }
 });
 
-// Action cards
-const actions = [
-  { task: "Send proposal by Friday", owner: "Needs confirmation", deadline: "Friday", status: "identified" },
-  { task: "Share documents after meeting", owner: "Needs confirmation", deadline: "Not specified", status: "identified" },
-];
-const ac = document.getElementById("actions");
-actions.forEach(a => {
-  const d = document.createElement("div");
-  d.className = "action-card";
-  d.innerHTML = `<strong>${a.task}</strong><br>Owner: ${a.owner} · Deadline: ${a.deadline} · Status: ${a.status}<br><small>Evidence: transcript segment</small>`;
-  ac.appendChild(d);
+discard.addEventListener("click", () => {
+  clearResult();
+  ask.disabled ? prompt.focus() : ask.focus();
+  announce("Draft discarded. Your instruction and attachment are available in the composer.");
 });
 
-const captureBtn = document.getElementById("captureBtn");
-captureBtn.addEventListener("click", () => {
-  const ok = confirm("Start meeting capture? (Consent required — simulated)");
-  if (ok) { status.textContent = "Meeting recording (consented)"; notchText.textContent = "Recording"; }
+reset.addEventListener("click", () => {
+  composer.reset();
+  attached = false;
+  updateAttachment();
+  clearResult();
+  prompt.focus();
+  announce("Preview reset.");
 });
-EOF
-echo written

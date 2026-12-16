@@ -1,0 +1,18 @@
+{
+  "repository": "https://github.com/anomalyco/rune",
+  "revision": "21ada395f2f20ba30668882c6213e4cec67a49de",
+  "reviewDate": "2026-11-25",
+  "license": "MIT",
+  "selection": "Single unchanged upstream crates/rune-motion/src/easing.rs and upstream LICENSE only. Direct offline rustc compilation, no Cargo dependencies, build scripts, renderer, runtime binary, or serde.",
+  "compile": "rustc --edition=2024 --crate-name rune_easing --crate-type rlib easing.rs",
+  "files": {
+    "easing.rs": {
+      "bytes": 7896,
+      "sha256": "da2acefbce3dcf1ef73f37dcd16522754c136e4fd5d0bc9d6deebbd5fac4c769"
+    },
+    "LICENSE": {
+      "bytes": 1064,
+      "sha256": "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+    }
+  }
+}

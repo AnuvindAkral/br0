@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/anomalyco/rune",
+  "revision": "21ada395f2f20ba30668882c6213e4cec67a49de",
+  "license": "MIT",
+  "method": "Unmodified upstream crates/rune-motion/src/easing.rs compiled by rustc; its actual Easing::ENTER.eval generates production orb-hover samples",
+  "runtime": "Generated Swift CustomAnimation; no Rust binary, Rune renderer, data loader or network at app runtime",
+  "preset": "Easing::ENTER = cubic(0.2,0.8,0.2,1)",
+  "durationSeconds": 0.15,
+  "sampleCount": 1025,
+  "independentValidationPoints": 8193,
+  "maximumInterpolationError": 2.1257579183586728e-06,
+  "generatedSwiftSha256": "31d84578ac8936e2f2ff77ecfeb113d64d16f8593a100e9fe024af08098e7d75",
+  "generatorSha256": "b8c1ea9c0f1c5c3a2efc0e08d3ab53aa4dace97ce35e090fb1845a6416575268",
+  "verificationScriptSha256": "716fccad5f1b8f59ebc0b25506f27e8f922286d8e6b691709bec5b13ec749e37",
+  "vendorProvenanceSha256": "49cde0ab9986818b9c00e6b07e241dc90f0ac9600f01bff4df1c286f4aa156fa",
+  "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+}

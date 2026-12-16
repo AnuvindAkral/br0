@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key><string>br0</string>
+    <key>CFBundleExecutable</key><string>br0</string>
+    <key>CFBundleIconFile</key><string>br0.icns</string>
+    <key>CFBundleIdentifier</key><string>com.speakez.app</string>
+    <key>CFBundleName</key><string>br0</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.8.1</string>
+    <key>CFBundleVersion</key><string>39</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><false/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSMicrophoneUsageDescription</key><string>br0 records your microphone when you start dictation or meeting capture.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>br0 records Mac audio for calls and meetings you choose to record.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>br0 uses on-device speech recognition to transcribe your recordings and chosen audio files.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>br0 reads upcoming meetings when you open your meeting schedule.</string>
+    <key>NSCalendarsUsageDescription</key><string>br0 reads upcoming meetings when you open your meeting schedule.</string>
+    <key>NSScreenCaptureUsageDescription</key><string>br0 can read text from a window you choose for teaching and capture system audio when you start a meeting recording.</string>
+    <key>NSAppleEventsUsageDescription</key><string>br0 reads and controls playback in Music or Spotify when you connect that player to the notch.</string>
+</dict>
+</plist>

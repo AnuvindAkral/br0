@@ -1,0 +1,81 @@
+{
+  "errors": [],
+  "layouts": [
+    {
+      "view": "meeting",
+      "width": "560",
+      "label": "live",
+      "height": 288,
+      "clipped": [],
+      "textOverflow": -22
+    },
+    {
+      "view": "meeting",
+      "width": "460",
+      "label": "live",
+      "height": 316,
+      "clipped": [],
+      "textOverflow": -24.71875
+    },
+    {
+      "view": "meeting",
+      "width": "368",
+      "label": "live",
+      "height": 316,
+      "clipped": [],
+      "textOverflow": -24.71875
+    },
+    {
+      "view": "dictation",
+      "width": "560",
+      "label": "listening",
+      "height": 230,
+      "clipped": [],
+      "textOverflow": -3.40625
+    },
+    {
+      "view": "dictation",
+      "width": "460",
+      "label": "listening",
+      "height": 268,
+      "clipped": [],
+      "textOverflow": -23.40625
+    },
+    {
+      "view": "dictation",
+      "width": "368",
+      "label": "listening",
+      "height": 268,
+      "clipped": [],
+      "textOverflow": -23.40625
+    },
+    {
+      "view": "dictation",
+      "width": "560",
+      "label": "receipt",
+      "height": 230,
+      "clipped": [],
+      "textOverflow": -3.40625
+    },
+    {
+      "view": "dictation",
+      "width": "460",
+      "label": "receipt",
+      "height": 268,
+      "clipped": [],
+      "textOverflow": -23.40625
+    },
+    {
+      "view": "dictation",
+      "width": "368",
+      "label": "receipt",
+      "height": 268,
+      "clipped": [],
+      "textOverflow": -23.40625
+    }
+  ],
+  "pauseHeld": true,
+  "chordPreserved": true,
+  "holdStopped": true,
+  "doubleTapStarted": true
+}

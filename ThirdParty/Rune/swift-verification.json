@@ -1,0 +1,10 @@
+{
+  "checkedProgressPoints" : 8193,
+  "compiledTarget" : "arm64-apple-macos14.0, Swift 6",
+  "durationSeconds" : 0.14999999999999999,
+  "halfProgress" : 0.94607943299999997,
+  "passed" : true,
+  "quarterProgress" : 0.76728427399999999,
+  "sourceRevision" : "21ada395f2f20ba30668882c6213e4cec67a49de",
+  "threeQuarterProgress" : 0.991108239
+}

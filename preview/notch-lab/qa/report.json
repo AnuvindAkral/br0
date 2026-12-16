@@ -1,0 +1,348 @@
+{
+  "errors": [],
+  "initial": {
+    "view": "overview",
+    "outline": "sidekick",
+    "closed": false,
+    "pinned": true,
+    "reduced": false,
+    "actualWidth": 560,
+    "favoriteCount": 2,
+    "mediaPlaying": true,
+    "guideStep": 0,
+    "meeting": {
+      "started": false,
+      "ended": false,
+      "paused": false,
+      "seconds": 0,
+      "line": 0,
+      "word": 0,
+      "finals": [],
+      "saved": false,
+      "showActions": false,
+      "reviewActions": [
+        false,
+        false,
+        false
+      ],
+      "keptNote": ""
+    },
+    "dictation": {
+      "active": false,
+      "word": 0,
+      "seconds": 0,
+      "startedAt": null,
+      "receipt": null
+    },
+    "activeTimers": []
+  },
+  "clipping": [
+    {
+      "width": "560",
+      "view": "overview",
+      "height": 210,
+      "clippedControls": [],
+      "lastContent": -7.40625
+    },
+    {
+      "width": "560",
+      "view": "clipboard",
+      "height": 400,
+      "clippedControls": [],
+      "lastContent": 2
+    },
+    {
+      "width": "560",
+      "view": "meeting",
+      "height": 382,
+      "clippedControls": [],
+      "lastContent": -93.625
+    },
+    {
+      "width": "560",
+      "view": "guide",
+      "height": 244,
+      "clippedControls": [],
+      "lastContent": -25.109375
+    },
+    {
+      "width": "560",
+      "view": "reader",
+      "height": 330,
+      "clippedControls": [],
+      "lastContent": 2
+    },
+    {
+      "width": "560",
+      "view": "dictation",
+      "height": 365,
+      "clippedControls": [],
+      "lastContent": -19
+    },
+    {
+      "width": "460",
+      "view": "overview",
+      "height": 224,
+      "clippedControls": [],
+      "lastContent": -25
+    },
+    {
+      "width": "460",
+      "view": "clipboard",
+      "height": 415,
+      "clippedControls": [],
+      "lastContent": -8
+    },
+    {
+      "width": "460",
+      "view": "meeting",
+      "height": 420,
+      "clippedControls": [],
+      "lastContent": -131.8125
+    },
+    {
+      "width": "460",
+      "view": "guide",
+      "height": 286,
+      "clippedControls": [],
+      "lastContent": -68.265625
+    },
+    {
+      "width": "460",
+      "view": "reader",
+      "height": 345,
+      "clippedControls": [],
+      "lastContent": -13
+    },
+    {
+      "width": "460",
+      "view": "dictation",
+      "height": 390,
+      "clippedControls": [],
+      "lastContent": -19
+    },
+    {
+      "width": "368",
+      "view": "overview",
+      "height": 224,
+      "clippedControls": [],
+      "lastContent": -25
+    },
+    {
+      "width": "368",
+      "view": "clipboard",
+      "height": 415,
+      "clippedControls": [],
+      "lastContent": -8
+    },
+    {
+      "width": "368",
+      "view": "meeting",
+      "height": 420,
+      "clippedControls": [],
+      "lastContent": -114.21875
+    },
+    {
+      "width": "368",
+      "view": "guide",
+      "height": 286,
+      "clippedControls": [],
+      "lastContent": -51.21875
+    },
+    {
+      "width": "368",
+      "view": "reader",
+      "height": 345,
+      "clippedControls": [],
+      "lastContent": -13
+    },
+    {
+      "width": "368",
+      "view": "dictation",
+      "height": 390,
+      "clippedControls": [],
+      "lastContent": -19
+    }
+  ],
+  "copy": {
+    "feedback": "Copied to your clipboard.",
+    "clipboard": "Monday works. Let’s keep Friday for a quick check-in."
+  },
+  "favoriteCount": 3,
+  "consentInitiallyDisabled": true,
+  "meeting": {
+    "view": "meeting",
+    "outline": "sidekick",
+    "closed": false,
+    "pinned": true,
+    "reduced": false,
+    "actualWidth": 560,
+    "favoriteCount": 3,
+    "mediaPlaying": true,
+    "guideStep": 0,
+    "meeting": {
+      "started": true,
+      "ended": false,
+      "paused": false,
+      "seconds": 5.94,
+      "line": 1,
+      "word": 5,
+      "finals": [
+        {
+          "speaker": "Speaker 1",
+          "text": "Let’s keep the first version small. The source and the draft should stay together.",
+          "time": "00:04"
+        }
+      ],
+      "saved": false,
+      "showActions": false,
+      "reviewActions": [
+        false,
+        false,
+        false
+      ],
+      "keptNote": ""
+    },
+    "dictation": {
+      "active": false,
+      "word": 0,
+      "seconds": 0,
+      "startedAt": null,
+      "receipt": null
+    },
+    "activeTimers": [
+      "meeting",
+      "meter",
+      "feedback",
+      "transition"
+    ]
+  },
+  "pauseHeld": true,
+  "actionsVisible": true,
+  "actionsPersisted": true,
+  "noteKept": true,
+  "guideCompleted": true,
+  "dictation": {
+    "field": "Monday works. Let’s",
+    "receipt": {
+      "text": "Monday works. Let’s",
+      "seconds": 1,
+      "date": "Nov 24, 2026",
+      "time": "12:34 AM"
+    }
+  },
+  "doubleCommandStarted": true,
+  "chordPreservedCapture": true,
+  "heldCommandStopped": true,
+  "presentingStayedHidden": true,
+  "reduced": {
+    "view": "meeting",
+    "outline": "sidekick",
+    "closed": false,
+    "pinned": true,
+    "reduced": true,
+    "actualWidth": 560,
+    "favoriteCount": 3,
+    "mediaPlaying": true,
+    "guideStep": 3,
+    "meeting": {
+      "started": true,
+      "ended": false,
+      "paused": true,
+      "seconds": 5.94,
+      "line": 1,
+      "word": 5,
+      "finals": [
+        {
+          "speaker": "Speaker 1",
+          "text": "Let’s keep the first version small. The source and the draft should stay together.",
+          "time": "00:04"
+        }
+      ],
+      "saved": true,
+      "showActions": true,
+      "reviewActions": [
+        true,
+        false,
+        false
+      ],
+      "keptNote": "Speaker 1: Let’s keep the first version small. The source and the draft should stay together.\nSpeaker 2: Agreed. We can try it"
+    },
+    "dictation": {
+      "active": false,
+      "word": 5,
+      "seconds": 2,
+      "startedAt": "2026-11-23T19:05:00.369Z",
+      "receipt": {
+        "text": "Monday works. Let’s keep Friday",
+        "seconds": 2,
+        "date": "Nov 24, 2026",
+        "time": "12:35 AM"
+      }
+    },
+    "activeTimers": [
+      "feedback",
+      "transition"
+    ]
+  },
+  "escapeClosed": true,
+  "keyboardOpened": true,
+  "narrow": {
+    "state": {
+      "view": "overview",
+      "outline": "sidekick",
+      "closed": false,
+      "pinned": true,
+      "reduced": true,
+      "actualWidth": 350,
+      "favoriteCount": 3,
+      "mediaPlaying": true,
+      "guideStep": 3,
+      "meeting": {
+        "started": true,
+        "ended": false,
+        "paused": true,
+        "seconds": 5.94,
+        "line": 1,
+        "word": 5,
+        "finals": [
+          {
+            "speaker": "Speaker 1",
+            "text": "Let’s keep the first version small. The source and the draft should stay together.",
+            "time": "00:04"
+          }
+        ],
+        "saved": true,
+        "showActions": true,
+        "reviewActions": [
+          true,
+          false,
+          false
+        ],
+        "keptNote": "Speaker 1: Let’s keep the first version small. The source and the draft should stay together.\nSpeaker 2: Agreed. We can try it"
+      },
+      "dictation": {
+        "active": false,
+        "word": 5,
+        "seconds": 2,
+        "startedAt": "2026-11-23T19:05:00.369Z",
+        "receipt": {
+          "text": "Monday works. Let’s keep Friday",
+          "seconds": 2,
+          "date": "Nov 24, 2026",
+          "time": "12:35 AM"
+        }
+      },
+      "activeTimers": [
+        "feedback",
+        "transition"
+      ]
+    },
+    "viewport": 390,
+    "scrollWidth": 390
+  },
+  "clipboardFailureFallback": true,
+  "clipboardFailureText": "Monday works. Let’s keep Friday for a quick check-in.",
+  "hoverOpened": true,
+  "hoverClosed": true
+}

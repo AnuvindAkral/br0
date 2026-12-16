@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e8edf0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="An interactive br0 notch design concept. All media, guidance and meeting content are simulated sample data.">
+  <title>br0 · Sidekick notch lab</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="lab">
+    <header class="page-header">
+      <a class="brand" href="#desktop" aria-label="br0 notch concept"><img src="assets/mark.svg" width="30" height="30" alt=""><span>br0</span><span class="brand-divider"></span><span class="lab-title">Notch lab</span></a>
+      <p class="concept-label"><span></span>Interactive concept · sample data</p>
+    </header>
+    <main>
+      <div class="intro">
+        <div><h1>A sidekick at the edge.</h1><p>A little room for what you’re doing. More room for everything else.</p></div>
+        <button class="tour-button" id="tour"><svg aria-hidden="true"><use href="icons.svg#play"></use></svg><span>Play the tour</span></button>
+      </div>
+      <div class="workbench">
+        <section class="desktop" id="desktop" aria-label="Simulated Mac desktop with interactive br0 concept">
+          <div class="desktop-landscape" aria-hidden="true"><div></div><div></div><div></div></div>
+          <div class="menu-bar" aria-hidden="true"><span class="menu-left">Finder <span>File</span><span>Edit</span><span>View</span></span><span>Tue 24 Nov <b>9:41</b></span></div>
+          <div class="notch-position" id="notch-position">
+            <div class="hover-target" id="hover-target" aria-hidden="true"></div>
+            <div class="island outline-sidekick" id="island" data-view="overview">
+              <svg class="island-shape" aria-hidden="true"><path id="island-path"></path></svg>
+              <div class="island-content" id="island-content">
+                <header class="island-header">
+                  <div class="header-left"><img src="assets/mark.svg" alt="" width="18" height="18"><strong>br0</strong><span class="header-state" id="header-state">Sidekick</span></div>
+                  <div class="camera-reserve" aria-hidden="true"></div>
+                  <div class="header-right"><button class="icon-button" id="pin" aria-label="Unpin notch" aria-pressed="true" title="Pin notch"><svg aria-hidden="true"><use href="icons.svg#pin"></use></svg></button><button class="icon-button" id="close" aria-label="Close notch" title="Close · Escape"><svg aria-hidden="true"><use href="icons.svg#close"></use></svg></button></div>
+                </header>
+                <div class="island-body" id="island-body"></div>
+              </div>
+            </div>
+          </div>
+          <div class="physical-camera" aria-hidden="true"></div>
+          <div class="desktop-note" id="desktop-note"><span class="desktop-note-rule"></span><h2>Stay with your work.</h2><p>The useful bits are right up here.</p></div>
+          <section class="dummy-app" id="dummy-app" aria-label="Demo application for simulated screen guidance" hidden>
+            <header><span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span><strong>Demo workspace</strong><span>Sample application</span></header>
+            <div class="dummy-toolbar"><span>Friday follow-up</span><button id="dummy-layout" class="dummy-action">Layout <svg aria-hidden="true"><use href="icons.svg#chevron-down"></use></svg></button></div>
+            <div class="dummy-menu" id="dummy-menu" hidden><button id="dummy-columns">Two columns <svg aria-hidden="true"><use href="icons.svg#check"></use></svg></button></div>
+            <div class="dummy-document" id="dummy-document"><div><span class="document-label">Your draft</span><h3>Give the next step room.</h3><p>Keep the decisions and open questions together.</p><button id="dummy-source" class="dummy-source">Place the source here</button></div><div class="dummy-second" hidden><span class="document-label">What was said</span><p>“Monday works. Let’s keep Friday for a quick check-in.”</p></div></div>
+            <div class="guide-highlight" id="guide-highlight" aria-hidden="true"></div><svg class="guide-cursor" id="guide-cursor" aria-hidden="true"><use href="icons.svg#cursor"></use></svg>
+          </section>
+          <section class="dictation-app" id="dictation-app" aria-label="Demo focused text field" hidden><div><strong>A note to tomorrow.</strong><span>Demo text field</span></div><label for="dictation-field">Stop the demo to insert the sample sentence here.</label><textarea id="dictation-field" placeholder="Your sample dictation will arrive here…"></textarea></section>
+          <p class="stage-footnote" id="stage-footnote">A desktop simulation. No audio, screen or app access.</p>
+          <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+        </section>
+        <aside class="controls" aria-label="Design and state controls">
+          <div class="control-section"><h2>One edge. Three forms.</h2><div class="shape-options" id="shape-options" aria-label="Notch outline"><button data-outline="bridge" aria-pressed="false"><span class="outline-thumb bridge-thumb" aria-hidden="true"></span>Bridge</button><button data-outline="sidekick" aria-pressed="true"><span class="outline-thumb sidekick-thumb" aria-hidden="true"></span>Sidekick</button><button data-outline="focus" aria-pressed="false"><span class="outline-thumb focus-thumb" aria-hidden="true"></span>Focus</button></div><p id="shape-description">Unequal bays. Media stays light; Today has a little more room.</p></div>
+          <div class="control-section"><h2>Try a moment</h2><div class="state-options" id="state-options"><button data-view="idle">At rest</button><button data-view="hover">Hover reveal</button><button data-view="overview" aria-pressed="true">Overview</button><button data-view="clipboard">Clipboard</button><button data-view="dictation">Dictation</button><button data-view="meeting">Meeting</button><button data-view="guide">Guide</button><button data-view="reader">Reader</button></div><button class="command-preview" id="command-preview">Preview Command trigger</button><p class="trigger-note">Page-focused demo only. Double-tap Command to start; tap or hold 2s to stop. Normal chords stay available.</p></div>
+          <div class="control-section small-section"><label for="theme">Surface</label><select id="theme"><option value="default">Powder + coral</option><option value="artwork">Artwork tint</option></select><label for="width">Logical width</label><select id="width"><option value="560">560 pt · comfortable</option><option value="460">460 pt · compact</option><option value="368">368 pt · narrow</option></select><label class="checkbox-label"><input type="checkbox" id="reduce-motion">Reduce motion</label><label class="checkbox-label"><input type="checkbox" id="presenting">Hide while presenting · demo</label></div>
+          <p class="keyboard-hint"><svg aria-hidden="true"><use href="icons.svg#keyboard"></use></svg><span><kbd>⌘ / Ctrl K</kbd> open<br><kbd>Esc</kbd> close · <kbd>Space</kbd> play / pause</span></p>
+        </aside>
+      </div>
+      <footer class="page-footer"><span id="motion-note">180 ms dwell <span>·</span> 280 ms open <span>·</span> 180 ms close</span><p>Made for the edge of your attention.</p><span>Browser concept, separate from the native app</span></footer>
+      <aside class="manual-copy" id="manual-copy" hidden><label for="copy-text">Clipboard access was blocked. Select this text and copy it manually.</label><textarea id="copy-text" readonly></textarea><button id="dismiss-copy">Dismiss</button></aside>
+    </main>
+  </div>
+</body>
+</html>

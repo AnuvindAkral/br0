@@ -3,17 +3,16 @@ import SQLite3
 
 // MARK: - SQLite storage for structured records
 
-final class SQLiteStore: @unchecked Sendable {
-    private var db: OpaquePointer?
+@MainActor
+final class SQLiteStore {
+    nonisolated(unsafe) private var db: OpaquePointer?
     private let path: URL
 
     static let shared = SQLiteStore()
 
-    private init() {
-        let appDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let speakezDir = appDir.appendingPathComponent("SpeakEZ", isDirectory: true)
-        try? FileManager.default.createDirectory(at: speakezDir, withIntermediateDirectories: true)
-        self.path = speakezDir.appendingPathComponent("speakez.db")
+    init(path: URL = LocalStore.shared.root.appendingPathComponent("speakez.db")) {
+        try? FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+        self.path = path
         open()
         createTables()
     }
@@ -27,12 +26,13 @@ final class SQLiteStore: @unchecked Sendable {
     private func open() {
         if sqlite3_open(path.path, &db) != SQLITE_OK {
             print("SpeakEZ: Failed to open database at \(path.path)")
+            if let db { sqlite3_close(db) }
             db = nil
         }
     }
 
     private func createTables() {
-        guard let db = db else { return }
+        guard db != nil else { return }
 
         let meetingsSQL = """
         CREATE TABLE IF NOT EXISTS meetings (
@@ -91,132 +91,189 @@ final class SQLiteStore: @unchecked Sendable {
         }
     }
 
+    func deleteAll() throws {
+        guard let db else { throw storageError("Couldn’t open the local database.") }
+        let sql = "PRAGMA secure_delete=ON; BEGIN; DELETE FROM actions; DELETE FROM transcripts; DELETE FROM meetings; COMMIT;"
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
+            let detail = String(cString: sqlite3_errmsg(db))
+            sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
+            throw storageError(detail)
+        }
+    }
+
+    func backupIfPresent(to url: URL) throws {
+        guard let db else { throw storageError("Couldn’t open the local database.") }
+        var destination: OpaquePointer?
+        let openResult = sqlite3_open(url.path, &destination)
+        defer { sqlite3_close(destination) }
+        guard openResult == SQLITE_OK, let destination,
+              let copy = sqlite3_backup_init(destination, "main", db, "main") else {
+            throw storageError("Couldn’t create the database export.")
+        }
+        let result = sqlite3_backup_step(copy, -1)
+        let finish = sqlite3_backup_finish(copy)
+        guard result == SQLITE_DONE, finish == SQLITE_OK else {
+            throw storageError("Couldn’t complete the database export.")
+        }
+    }
+
+    private func storageError(_ message: String) -> NSError {
+        NSError(domain: "SpeakEZ.Storage", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
     // MARK: - Meetings
+
+    func saveMeetingAndActions(id: String, title: String, startTime: Date, endTime: Date? = nil,
+                               audioFile: String?, transcriptFile: String?, notesFile: String?,
+                               language: String?, actions: [ActionItem], preserveExisting: Bool = false) throws {
+        guard let db else { throw storageError("Couldn’t open the local database.") }
+        try executeChecked("BEGIN IMMEDIATE TRANSACTION;")
+        do {
+            try insertMeetingChecked(id: id, title: title, startTime: startTime, endTime: endTime,
+                                     audioFile: audioFile, transcriptFile: transcriptFile,
+                                     notesFile: notesFile, language: language, preserveExisting: preserveExisting)
+            for item in actions {
+                try insertActionChecked(id: item.id.uuidString, meetingId: id, task: item.task,
+                                        owner: item.owner, deadline: item.deadline, evidence: item.evidence,
+                                        status: item.status, draft: nil, preserveExisting: preserveExisting)
+            }
+            try executeChecked("COMMIT;")
+        } catch {
+            sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
+            throw error
+        }
+    }
 
     func insertMeeting(id: String, title: String, startTime: Date, endTime: Date? = nil,
                        audioFile: String?, transcriptFile: String?, notesFile: String?,
                        language: String?) {
-        guard let db = db else { return }
-        let sql = "INSERT OR REPLACE INTO meetings (id, title, start_time, end_time, audio_file, transcript_file, notes_file, language, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (id as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(stmt, 2, (title as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(stmt, 3, (iso8601(startTime) as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if let endTime = endTime {
-                sqlite3_bind_text(stmt, 4, (iso8601(endTime) as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 4)
-            }
-            if let audioFile = audioFile {
-                sqlite3_bind_text(stmt, 5, (audioFile as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 5)
-            }
-            if let transcriptFile = transcriptFile {
-                sqlite3_bind_text(stmt, 6, (transcriptFile as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 6)
-            }
-            if let notesFile = notesFile {
-                sqlite3_bind_text(stmt, 7, (notesFile as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 7)
-            }
-            if let language = language {
-                sqlite3_bind_text(stmt, 8, (language as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 8)
-            }
-            sqlite3_bind_text(stmt, 9, (iso8601(Date()) as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(stmt) != SQLITE_DONE {
-                print("SpeakEZ: Failed to insert meeting")
-            }
-            sqlite3_finalize(stmt)
+        do {
+            try insertMeetingChecked(id: id, title: title, startTime: startTime, endTime: endTime,
+                                     audioFile: audioFile, transcriptFile: transcriptFile,
+                                     notesFile: notesFile, language: language)
+        } catch {
+            print("SpeakEZ: Failed to insert meeting: \(error.localizedDescription)")
         }
+    }
+
+    private func insertMeetingChecked(id: String, title: String, startTime: Date, endTime: Date?,
+                                      audioFile: String?, transcriptFile: String?, notesFile: String?,
+                                      language: String?, preserveExisting: Bool = false) throws {
+        let command = preserveExisting ? "INSERT" : "INSERT OR REPLACE"
+        let values = preserveExisting ? "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM meetings WHERE id = ?);"
+            : "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
+        let sql = "\(command) INTO meetings (id, title, start_time, end_time, audio_file, transcript_file, notes_file, language, created_at) \(values)"
+        try insertChecked(sql, values: [id, title, iso8601(startTime), endTime.map(iso8601),
+                                        audioFile, transcriptFile, notesFile, language, iso8601(Date())] + (preserveExisting ? [id] : []))
+    }
+
+    func trackPersonalTask(_ text: String) throws -> String {
+        let task = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !task.isEmpty, task.count <= 500, !task.contains("\0") else { throw storageError("Enter 1–500 characters.") }
+        let id = UUID().uuidString
+        try insertActionChecked(id: id, meetingId: nil, task: task, owner: "Me",
+                                deadline: ActionIntelligenceEngine.extractDeadline(task.lowercased()),
+                                evidence: task, status: ActionRecord.State.tracked.rawValue, draft: nil)
+        return id
     }
 
     func insertAction(id: String, meetingId: String?, task: String, owner: String?,
                       deadline: String?, evidence: String?, status: String?, draft: String?) {
-        guard let db = db else { return }
-        let sql = "INSERT OR REPLACE INTO actions (id, meeting_id, task, owner, deadline, evidence, status, draft, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (id as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if let meetingId = meetingId {
-                sqlite3_bind_text(stmt, 2, (meetingId as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        do {
+            try insertActionChecked(id: id, meetingId: meetingId, task: task, owner: owner,
+                                    deadline: deadline, evidence: evidence, status: status, draft: draft)
+        } catch {
+            print("SpeakEZ: Failed to insert action: \(error.localizedDescription)")
+        }
+    }
+
+    private func insertActionChecked(id: String, meetingId: String?, task: String, owner: String?,
+                                     deadline: String?, evidence: String?, status: String?, draft: String?,
+                                     preserveExisting: Bool = false) throws {
+        let command = preserveExisting ? "INSERT" : "INSERT OR REPLACE"
+        let values = preserveExisting ? "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM actions WHERE id = ?);"
+            : "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
+        let sql = "\(command) INTO actions (id, meeting_id, task, owner, deadline, evidence, status, draft, created_at) \(values)"
+        try insertChecked(sql, values: [id, meetingId, task, owner, deadline, evidence, status, draft, iso8601(Date())]
+                          + (preserveExisting ? [id] : []))
+    }
+
+    private func executeChecked(_ sql: String) throws {
+        guard let db else { throw storageError("Couldn’t open the local database.") }
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
+            throw storageError(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
+    private func insertChecked(_ sql: String, values: [String?]) throws {
+        guard let db else { throw storageError("Couldn’t open the local database.") }
+        var statement: OpaquePointer?
+        let prepared = sqlite3_prepare_v2(db, sql, -1, &statement, nil)
+        defer { sqlite3_finalize(statement) }
+        guard prepared == SQLITE_OK else { throw storageError(String(cString: sqlite3_errmsg(db))) }
+        for (index, value) in values.enumerated() {
+            let position = Int32(index + 1)
+            let bound: Int32
+            if let value {
+                bound = sqlite3_bind_text(statement, position, (value as NSString).utf8String, -1,
+                                          unsafeBitCast(-1, to: sqlite3_destructor_type.self))
             } else {
-                sqlite3_bind_null(stmt, 2)
+                bound = sqlite3_bind_null(statement, position)
             }
-            sqlite3_bind_text(stmt, 3, (task as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if let owner = owner {
-                sqlite3_bind_text(stmt, 4, (owner as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 4)
-            }
-            if let deadline = deadline {
-                sqlite3_bind_text(stmt, 5, (deadline as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 5)
-            }
-            if let evidence = evidence {
-                sqlite3_bind_text(stmt, 6, (evidence as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 6)
-            }
-            if let status = status {
-                sqlite3_bind_text(stmt, 7, (status as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 7)
-            }
-            if let draft = draft {
-                sqlite3_bind_text(stmt, 8, (draft as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            } else {
-                sqlite3_bind_null(stmt, 8)
-            }
-            sqlite3_bind_text(stmt, 9, (iso8601(Date()) as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(stmt) != SQLITE_DONE {
-                print("SpeakEZ: Failed to insert action")
-            }
-            sqlite3_finalize(stmt)
+            guard bound == SQLITE_OK else { throw storageError(String(cString: sqlite3_errmsg(db))) }
+        }
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw storageError(String(cString: sqlite3_errmsg(db)))
         }
     }
 
     func listActions() -> [ActionRecord] {
-        guard let db = db else { return [] }
+        (try? listActionsChecked()) ?? []
+    }
+
+    func listActionsChecked() throws -> [ActionRecord] {
+        guard let db = db else { throw storageError("Couldn’t open saved follow-ups.") }
         var result: [ActionRecord] = []
         let sql = "SELECT id, meeting_id, task, owner, deadline, evidence, status, draft, created_at FROM actions ORDER BY created_at DESC;"
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                result.append(ActionRecord(
-                    id: String(cString: sqlite3_column_text(stmt, 0)),
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw storageError("Couldn’t read saved follow-ups.")
+        }
+        defer { sqlite3_finalize(stmt) }
+        var step = sqlite3_step(stmt)
+        while step == SQLITE_ROW {
+            defer { step = sqlite3_step(stmt) }
+            guard let id = sqlite3_column_text(stmt, 0), let task = sqlite3_column_text(stmt, 2) else {
+                throw storageError("A saved follow-up is incomplete. The list couldn’t be read safely.")
+            }
+            result.append(ActionRecord(
+                    id: String(cString: id),
                     meetingId: sqlite3_column_text(stmt, 1).map { String(cString: $0) },
-                    task: String(cString: sqlite3_column_text(stmt, 2)),
+                    task: String(cString: task),
                     owner: sqlite3_column_text(stmt, 3).map { String(cString: $0) },
                     deadline: sqlite3_column_text(stmt, 4).map { String(cString: $0) },
                     evidence: sqlite3_column_text(stmt, 5).map { String(cString: $0) },
                     status: sqlite3_column_text(stmt, 6).map { String(cString: $0) },
                     draft: sqlite3_column_text(stmt, 7).map { String(cString: $0) },
-                    createdAt: String(cString: sqlite3_column_text(stmt, 8))
-                ))
-            }
+                    createdAt: sqlite3_column_text(stmt, 8).map { String(cString: $0) } ?? ""
+            ))
         }
-        sqlite3_finalize(stmt)
+        guard step == SQLITE_DONE else { throw storageError("Couldn’t finish reading saved follow-ups.") }
         return result
     }
 
-    func updateActionStatus(id: String, status: String) {
-        guard let db = db else { return }
+    func updateActionStatus(id: String, status: ActionRecord.State) throws {
+        guard let db else { throw storageError("Couldn’t open the local database.") }
         let sql = "UPDATE actions SET status = ? WHERE id = ?;"
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (status as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(stmt, 2, (id as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(stmt) != SQLITE_DONE {
-                print("SpeakEZ: Failed to update action status")
-            }
-            sqlite3_finalize(stmt)
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            throw storageError("Couldn’t prepare the follow-up update.")
+        }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, (status.rawValue as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        sqlite3_bind_text(stmt, 2, (id as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        guard sqlite3_step(stmt) == SQLITE_DONE, sqlite3_changes(db) == 1 else {
+            throw storageError("The follow-up could not be saved.")
         }
     }
 }
@@ -227,7 +284,11 @@ private func iso8601(_ date: Date) -> String {
     return formatter.string(from: date)
 }
 
-struct ActionRecord {
+struct ActionRecord: Identifiable {
+    enum State: String { case identified, tracked, done }
+    var state: State {
+        State(rawValue: status ?? "") ?? .identified
+    }
     let id: String
     let meetingId: String?
     let task: String

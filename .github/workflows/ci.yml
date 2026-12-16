@@ -1,9 +1,10 @@
-name: build
+name: Build and test
 on: [push, pull_request]
 jobs:
-  build:
+  macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build
-        run: swift build
+      - run: ./script/build_and_run.sh --test
+      - run: ./script/build_and_run.sh --build
+      - run: ./dist/br0.app/Contents/MacOS/br0 --selftest

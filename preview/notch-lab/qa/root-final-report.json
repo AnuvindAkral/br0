@@ -1,0 +1,60 @@
+{
+  "errors": [],
+  "external": [],
+  "layouts": [
+    {
+      "state": "overview",
+      "width": 560,
+      "height": 210,
+      "small": [],
+      "clipped": []
+    },
+    {
+      "state": "meeting",
+      "width": 560,
+      "height": 288,
+      "small": [],
+      "clipped": []
+    },
+    {
+      "state": "meeting",
+      "width": 460,
+      "height": 316,
+      "small": [],
+      "clipped": []
+    },
+    {
+      "state": "meeting",
+      "width": 368,
+      "height": 316,
+      "small": [],
+      "clipped": []
+    },
+    {
+      "state": "dictation",
+      "width": 560,
+      "height": 230,
+      "small": [],
+      "clipped": []
+    },
+    {
+      "state": "dictation",
+      "width": 460,
+      "height": 268,
+      "small": [],
+      "clipped": []
+    },
+    {
+      "state": "dictation",
+      "width": 368,
+      "height": 268,
+      "small": [],
+      "clipped": []
+    }
+  ],
+  "dictationInserted": true,
+  "pauseHeld": true,
+  "guideCompleted": "3 / 3 steps",
+  "reducedMotion": true,
+  "pageOverflow": false
+}

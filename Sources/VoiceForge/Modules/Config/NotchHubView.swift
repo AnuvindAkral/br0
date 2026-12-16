@@ -92,8 +92,8 @@ struct NotchHubView: View {
         @Published var showsClipboard = false
         @Published var showsFavorites = false
     }
-    static let powder = SaytuckTheme.ink
-    static let poppy = SaytuckTheme.accent
+    static let powder = br0Theme.ink
+    static let poppy = br0Theme.accent
     // Solid secondary ink retains contrast over the moving artwork field.
     private let secondary = NotchHubView.powder
 
@@ -144,7 +144,7 @@ struct NotchHubView: View {
                     } else {
                         Button(action: onTogglePin) {
                             HStack(spacing: 7) {
-                                Text("br0").font(SaytuckTheme.heading(14))
+                                Text("br0").font(br0Theme.heading(14))
                                 Image(systemName: isPinned ? "pin.fill" : "pin").font(.system(size: 10)).foregroundStyle(Self.powder)
                             }.frame(minHeight: 28).contentShape(Rectangle())
                         }.buttonStyle(NotchQuietButtonStyle())
@@ -481,7 +481,7 @@ struct NotchHubView: View {
                     Spacer(minLength: 2)
                     if let feedback {
                         Text(feedback ? "Copied" : "Copy failed").font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(feedback ? Self.powder : SaytuckTheme.errorRed)
+                            .foregroundStyle(feedback ? Self.powder : br0Theme.errorRed)
                     } else { Image(systemName: "doc.on.doc").font(.system(size: 12)).foregroundStyle(secondary) }
                 }.frame(maxWidth: .infinity, minHeight: 30).contentShape(Rectangle())
             }.buttonStyle(NotchQuietButtonStyle()).focused($focusedClip, equals: entry.id)

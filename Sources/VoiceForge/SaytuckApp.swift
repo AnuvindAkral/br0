@@ -18,7 +18,7 @@ import FoundationModels
 
 @main
 @MainActor
-enum SaytuckLauncher {
+enum Br0Launcher {
     static func main() {
         if CommandLine.arguments.contains("--selftest") {
             SelfTest.run()
@@ -27,29 +27,29 @@ enum SaytuckLauncher {
         } else {
             guard let instance = Br0Instance.acquireForLaunch() else { return }
             defer { withExtendedLifetime(instance) {} }
-            SaytuckTheme.registerFonts()
-            SaytuckApp.main()
+            Theme.registerFonts()
+            App.main()
         }
     }
 }
 
-struct SaytuckApp: App {
+struct App: App {
     @NSApplicationDelegateAdaptor(Br0AppDelegate.self) private var appDelegate
     @StateObject private var state = AppState()
 
     var body: some Scene {
         Window("br0", id: "workspace") {
-            SaytuckMainWindow(state: state).tint(.saytuckAccent)
+            MainView(state: state).tint(.accent)
         }
         .defaultSize(width: 460, height: 510)
         .windowResizability(.contentMinSize)
 
         MenuBarExtra("br0", systemImage: state.isRecording ? "mic.fill" : "mic") {
-            SaytuckMenu(state: state)
+            MenuBarContent(state: state)
         }
 
         Settings {
-            SettingsView(state: state).tint(.saytuckAccent)
+            SettingsView(state: state).tint(.br0Accent)
         }
     }
 }
@@ -443,6 +443,13 @@ final class AppState: ObservableObject {
         didSet {
             UserDefaults.standard.set(notchCalendarEnabled, forKey: "NotchCalendarEnabled")
             refreshNotchCalendar()
+            renderNotchHub()
+        }
+    }
+    /// Whether the dynamic calendar is visible during meetings (shows transcript, commitments, etc.)
+    @Published var dynamicCalendarVisibleDuringMeetings = UserDefaults.standard.bool(forKey: "DynamicCalendarVisibleDuringMeetings") {
+        didSet {
+            UserDefaults.standard.set(dynamicCalendarVisibleDuringMeetings, forKey: "DynamicCalendarVisibleDuringMeetings")
             renderNotchHub()
         }
     }
@@ -3011,11 +3018,11 @@ enum SelfTest {
             if cond { pass += 1; print("PASS: \(name)") }
             else { fail += 1; print("FAIL: \(name)") }
         }
-        SaytuckTheme.registerFonts()
-        let headingFont = SaytuckTheme.headingFont(24)
+        br0Theme.registerFonts()
+        let headingFont = br0Theme.headingFont(24)
         let headingVariations = CTFontCopyVariation(headingFont) as? [NSNumber: NSNumber]
         check("Bundled heading resolves to Inter", (CTFontCopyPostScriptName(headingFont) as String).hasPrefix("Inter"))
-        check("Bundled heading uses semibold weight", headingVariations?[NSNumber(value: SaytuckTheme.headingWeightAxis)]?.doubleValue == 600)
+        check("Bundled heading uses semibold weight", headingVariations?[NSNumber(value: br0Theme.headingWeightAxis)]?.doubleValue == 600)
         check("IntegrityGuard preserves numbers", !IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 3"))
         check("IntegrityGuard detects number change", IntegrityGuard.changedEntities(original: "meet at 3", rewritten: "meet at 5"))
         let lang = LanguageDetector.detect("Hello world this is a test")

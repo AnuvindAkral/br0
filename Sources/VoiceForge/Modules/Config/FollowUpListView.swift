@@ -52,7 +52,7 @@ struct FollowUpListView: View {
                 Button("Track") { addTask() }
                     .disabled(entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            if let error = entry.error { Text(error).font(.callout).foregroundStyle(SaytuckTheme.accent) }
+            if let error = entry.error { Text(error).font(.callout).foregroundStyle(br0Theme.accent) }
             Picker("Follow-up status", selection: $filter) {
                 ForEach(Filter.allCases) { item in
                     Text("\(item.rawValue) (\(state.followUps.filter { $0.state == item.state }.count))").tag(item)
@@ -89,7 +89,7 @@ struct FollowUpListView: View {
                 }
             }
         }
-        .tint(SaytuckTheme.accent)
+        .tint(br0Theme.accent)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selection)
         .onAppear { reconcileSelection() }
         .onChange(of: assistant.dataResetID) { _, _ in entry.text = ""; entry.error = nil }
@@ -112,11 +112,11 @@ struct FollowUpListView: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: filter == .completed ? "checkmark.circle" : "checklist")
                 .font(.system(size: 23, weight: .regular))
-                .foregroundStyle(SaytuckTheme.companionSignal)
+                .foregroundStyle(br0Theme.companionSignal)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 7) {
                 Text(filter.emptyTitle).font(.system(size: 16, weight: .medium))
-                Text(filter.emptyDetail).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                Text(filter.emptyDetail).font(.callout).foregroundStyle(br0Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -141,7 +141,7 @@ struct FollowUpListView: View {
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
         .foregroundStyle(.primary)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityLabel("\(filter.rawValue) follow-ups")
     }
 
@@ -150,7 +150,7 @@ struct FollowUpListView: View {
             inspector(selected).id(selected.id).transition(.opacity)
         } else {
             Text("Select a follow-up to review its source.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
                 .padding(.vertical, 12)
         }
     }
@@ -162,7 +162,7 @@ struct FollowUpListView: View {
             VStack(alignment: .leading, spacing: 6) {
                 if let owner = detail(record.owner) { LabeledContent("Mentioned owner", value: owner) }
                 if let deadline = detail(record.deadline) { LabeledContent("Mentioned deadline", value: deadline) }
-            }.font(.callout).foregroundStyle(SaytuckTheme.secondary)
+            }.font(.callout).foregroundStyle(br0Theme.secondary)
 
             VStack(alignment: .leading, spacing: 8) {
                 Label(record.meetingId == nil ? "Your note" : "Source excerpt", systemImage: "text.quote").font(.callout.weight(.medium))
@@ -170,7 +170,7 @@ struct FollowUpListView: View {
                     Text(evidence).font(.system(size: 14)).lineSpacing(4).textSelection(.enabled)
                 } else {
                     Text("No source excerpt was saved for this candidate.")
-                        .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.callout).foregroundStyle(br0Theme.secondary)
                 }
                 if let source = meetingURL(for: record) {
                     Button { openMeeting(source) } label: {
@@ -179,7 +179,7 @@ struct FollowUpListView: View {
                 }
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 12))
+            .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 12))
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions(record) }
@@ -187,10 +187,10 @@ struct FollowUpListView: View {
             }
             if sourceExcerpt(record) != nil {
                 Text("Draft in Talk with \(assistant.configuration.provider.label) · \(assistant.providerSummary)")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             } else {
                 Text("A source excerpt is needed to prepare a draft.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
         }
     }
@@ -200,15 +200,15 @@ struct FollowUpListView: View {
         case .identified:
             Button { state.setFollowUp(record, status: .tracked) } label: {
                 Label("Track", systemImage: "pin")
-            }.buttonStyle(SaytuckPrimaryButton())
+            }.buttonStyle(br0PrimaryButton())
         case .tracked:
             Button { state.setFollowUp(record, status: .done) } label: {
                 Label("Mark done", systemImage: "checkmark")
-            }.buttonStyle(SaytuckPrimaryButton())
+            }.buttonStyle(br0PrimaryButton())
         case .done:
             Button { state.setFollowUp(record, status: .tracked) } label: {
                 Label("Reopen", systemImage: "arrow.uturn.backward")
-            }.buttonStyle(SaytuckPrimaryButton())
+            }.buttonStyle(br0PrimaryButton())
         }
         Button { draft(record) } label: { Label("Draft in Talk", systemImage: "square.and.pencil") }
             .controlSize(.large).disabled(assistant.isReplying || sourceExcerpt(record) == nil)

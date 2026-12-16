@@ -34,15 +34,15 @@ struct RecallView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Find it again").font(SaytuckTheme.heading(26))
+                Text("Find it again").font(br0Theme.heading(26))
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             TextField("Search memories, notes, transcripts and saved sources", text: $box.query)
                 .focused($focused).textFieldStyle(.roundedBorder).controlSize(.large)
                 .accessibilityLabel("Search saved work")
-            if let feedback = box.feedback { Text(feedback).foregroundStyle(SaytuckTheme.companionSignal) }
-            if let error = box.error { Text(error).foregroundStyle(SaytuckTheme.accent) }
+            if let feedback = box.feedback { Text(feedback).foregroundStyle(br0Theme.companionSignal) }
+            if let error = box.error { Text(error).foregroundStyle(br0Theme.accent) }
             if input.isEmpty {
                 Text("Try a name, a deadline or a phrase you remember. Search stays on this Mac.")
             } else if box.searching {
@@ -55,7 +55,7 @@ struct RecallView: View {
                     ForEach(box.results.matches) { match in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(match.citation).font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(SaytuckTheme.companionSignal)
+                                .foregroundStyle(br0Theme.companionSignal)
                             Text(match.passage).font(.system(size: 15)).lineSpacing(3).textSelection(.enabled)
                             HStack {
                                 Button("Copy") { state.copyText(match.passage); box.feedback = state.status }
@@ -83,7 +83,7 @@ struct RecallView: View {
             if box.results.incomplete { Text("Some history was too large or unavailable. Open History for older files.").font(.caption) }
         }
         .frame(width: 484, height: 436, alignment: .topLeading)
-        .padding(24).background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+        .padding(24).background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
         .onAppear { focused = true }
         .task(id: input) {
             let term = input

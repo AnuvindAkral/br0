@@ -35,7 +35,7 @@ enum OutputStyle {
     ]
 
     private static let signOffs: Set<String> = ["best,", "best regards,", "kind regards,", "sincerely,", "thanks,"]
-    private static let signatures: Set<String> = ["chatgpt", "your ai assistant", "saytuck", "br0"]
+    private static let signatures: Set<String> = ["chatgpt", "your ai assistant", "br0", "br0"]
 
     static func generated(_ text: String, preserving source: String = "") -> String {
         let normalized = cleanedTranscript(text, preserving: source).trimmingCharacters(in: .whitespacesAndNewlines)

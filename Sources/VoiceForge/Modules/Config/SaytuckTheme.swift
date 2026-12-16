@@ -2,7 +2,7 @@ import AppKit
 import CoreText
 import SwiftUI
 
-enum SaytuckTheme {
+enum br0Theme {
     static let canvas = adaptive(0xFAFAFA, 0x09090B)
     static let surface = adaptive(0xFFFFFF, 0x131316)
     static let sidebar = adaptive(0xF4F4F5, 0x0E0E11)
@@ -83,44 +83,44 @@ enum SaytuckTheme {
 }
 
 extension Color {
-    static let saytuckAccent = SaytuckTheme.accent
+    static let br0Accent = br0Theme.accent
 }
 
-struct SaytuckPrimaryButton: ButtonStyle {
+struct br0PrimaryButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(SaytuckTheme.action())
+            .font(br0Theme.action())
             .padding(.horizontal, 18).padding(.vertical, 8)
             .frame(minHeight: 34)
-            .foregroundStyle(enabled ? SaytuckTheme.surface : SaytuckTheme.secondary)
-            .background(enabled ? SaytuckTheme.ink : SaytuckTheme.line, in: Capsule())
+            .foregroundStyle(enabled ? br0Theme.surface : br0Theme.secondary)
+            .background(enabled ? br0Theme.ink : br0Theme.line, in: Capsule())
             .overlay {
                 Capsule()
-                    .strokeBorder(focused ? SaytuckTheme.accent : .clear, lineWidth: 2)
+                    .strokeBorder(focused ? br0Theme.accent : .clear, lineWidth: 2)
                     .allowsHitTesting(false)
             }
             .opacity(configuration.isPressed ? 0.84 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: SaytuckTheme.pressDuration), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: br0Theme.pressDuration), value: configuration.isPressed)
     }
 }
 
-struct CompanionIconStyle: ButtonStyle {
+struct br0IconStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(enabled ? SaytuckTheme.companionSignal : SaytuckTheme.secondary)
-            .background(SaytuckTheme.source.opacity(configuration.isPressed ? 1 : 0.38),
+            .foregroundStyle(enabled ? br0Theme.companionSignal : br0Theme.secondary)
+            .background(br0Theme.source.opacity(configuration.isPressed ? 1 : 0.38),
                         in: RoundedRectangle(cornerRadius: 8))
             .overlay {
                 RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(focused ? SaytuckTheme.companionSignal : .clear, lineWidth: 2)
+                    .strokeBorder(focused ? br0Theme.companionSignal : .clear, lineWidth: 2)
                     .allowsHitTesting(false)
             }
             .opacity(enabled ? 1 : 0.55)
@@ -129,7 +129,7 @@ struct CompanionIconStyle: ButtonStyle {
     }
 }
 
-struct CompanionRowStyle: ButtonStyle {
+struct br0RowStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
@@ -140,12 +140,12 @@ struct CompanionRowStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(SaytuckTheme.ink)
-            .background(SaytuckTheme.source.opacity(configuration.isPressed ? 1 : interaction.hovered ? 0.65 : 0),
+            .foregroundStyle(br0Theme.ink)
+            .background(br0Theme.source.opacity(configuration.isPressed ? 1 : interaction.hovered ? 0.65 : 0),
                         in: RoundedRectangle(cornerRadius: 10))
             .overlay {
                 RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(focused ? SaytuckTheme.companionSignal : .clear, lineWidth: 2)
+                    .strokeBorder(focused ? br0Theme.companionSignal : .clear, lineWidth: 2)
                     .allowsHitTesting(false)
             }
             .opacity(enabled ? 1 : 0.55)

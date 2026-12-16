@@ -165,19 +165,19 @@ private struct MeetingPromptView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Take notes for this meeting?").font(SaytuckTheme.heading(21))
+            Text("Take notes for this meeting?").font(br0Theme.heading(21))
             VStack(alignment: .leading, spacing: 5) {
                 Text(meeting.title.isEmpty ? "Calendar meeting" : meeting.title)
                     .font(.system(size: 15, weight: .medium)).lineLimit(2)
                 Text(meeting.start, format: .dateTime.hour().minute())
-                    .font(.system(size: 13).monospacedDigit()).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.system(size: 13).monospacedDigit()).foregroundStyle(br0Theme.secondary)
             }
             Text("Record your microphone and sound playing on this Mac. Let everyone know you’re recording.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !canRecord {
                 Text("Open br0 to finish microphone and Mac audio setup.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             Spacer(minLength: 0)
             HStack {
@@ -191,12 +191,12 @@ private struct MeetingPromptView: View {
                 }
                 Spacer(minLength: 4)
                 Button("Record meeting") { onAction(.record) }
-                    .buttonStyle(SaytuckPrimaryButton()).disabled(!canRecord)
+                    .buttonStyle(br0PrimaryButton()).disabled(!canRecord)
             }
         }
         .padding(18)
-        .background(SaytuckTheme.canvas)
-        .foregroundStyle(SaytuckTheme.ink)
-        .tint(SaytuckTheme.accent)
+        .background(br0Theme.canvas)
+        .foregroundStyle(br0Theme.ink)
+        .tint(br0Theme.accent)
     }
 }

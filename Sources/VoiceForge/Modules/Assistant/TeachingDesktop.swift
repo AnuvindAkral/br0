@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 @preconcurrency import ScreenCaptureKit
+import UniformTypeIdentifiers
 import SwiftUI
 
 struct TeachingControlIdentity: Equatable, Sendable {
@@ -211,12 +212,180 @@ final class TeachingDesktop: ObservableObject {
                 Task { @MainActor in
                     guard let self, self.openingChatGPT == id else { return }
                     self.openingChatGPT = nil
-                    self.status = error == nil ? "ChatGPT opened. Choose its window to begin." : "ChatGPT couldn’t open. Try opening it yourself."
+                    self.status = error == nil ? "ChatGPT opened. Choose its window to begin." : "ChatGPT couldn't open. Try opening it yourself."
                 }
             }
         } else if let url = URL(string: "https://chatgpt.com") {
-            status = NSWorkspace.shared.open(url) ? "ChatGPT link handed to your browser. Choose that window when ready." : "ChatGPT couldn’t open. Try opening it in your browser."
+            status = NSWorkspace.shared.open(url) ? "ChatGPT link handed to your browser. Choose that window when ready." : "ChatGPT couldn't open. Try opening it in your browser."
         }
+    }
+    
+    // MARK: - Screen Analysis
+    
+    /// UI element role identifiers mapped from AX roles
+    enum UIElementRole: String, Codable, Sendable, CaseIterable {
+        case unknown = "AXUnknown"
+        case button = "AXButton"
+        case textField = "AXTextField"
+        case secureTextField = "AXSecureTextField"
+        case radioButton = "AXRadioButton"
+        case checkbox = "AXCheckbox"
+        case menu = "AXMenu"
+        case menuItem = "AXMenuItem"
+        case popUpButton = "AXPopUpButton"
+        case dropdown = "AXDropdown"
+        case table = "AXTable"
+        case tableCell = "AXTableCell"
+        case image = "AXImage"
+        case staticText = "AXStaticText"
+        case heading = "AXHeading"
+        case splitter = "AXSplitter"
+        case group = "AXGroup"
+        case scrollBar = "AXScrollBar"
+        case slider = "AXSlider"
+        case progressIndicator = "AXProgressIndicator"
+        case indicator = "AXIndicator"
+        case linker = "AXLinker"
+        case outline = "AXOutline"
+        case outlineButton = "AXOutlineButton"
+    }
+    
+    /// Screen analysis result for a window
+    struct ScreenAnalysis: Codable, Sendable, Identifiable {
+        let id = UUID()
+        let windowTitle: String
+        let bundleID: String?
+        let elementCount: Int
+        var elements: [UIElementAnalysis] = []
+        var summary: String?
+        var analyzedAt = Date()
+    }
+    
+    /// Analysis of a single UI element
+    struct UIElementAnalysis: Codable, Sendable, Identifiable {
+        let id = UUID()
+        let role: UIElementRole
+        let title: String?
+        let value: String?
+        let position: CGRect?
+        let enabled: Bool
+        let focusable: Bool
+    }
+    
+    /// Screen analysis state
+    @Published var screenAnalysisState: ScreenAnalysisState = .idle
+    @Published var screenAnalysis: ScreenAnalysis?
+    
+    /// Analyze the current frontmost window's UI elements
+    func analyzeCurrentWindow() async {
+        guard AXIsProcessTrusted() else {
+            screenAnalysisState = .error
+            notice = "Accessibility not permitted. Enable in System Preferences › Privacy & Security › Accessibility."
+            return
+        }
+        
+        screenAnalysisState = .analyzing
+        let window = try? frontmostAXWindow()
+        guard let window = window else {
+            screenAnalysisState = .error
+            notice = "No frontmost window found."
+            return
+        }
+        
+        let bundleID = window.owningApplication?.bundleIdentifier ?? ""
+        let title = window.title
+        var elements: [UIElementAnalysis] = []
+        
+        // Analyze children up to 3 levels deep
+        func analyzeChildren(_ element: AXUIElement, depth: Int) {
+            guard depth < 3 else { return }
+            let roleString = attribute(element, kAXRoleAttribute) as? String ?? ""
+            guard let role = UIElementRole(raw: roleString) else { return }
+            
+            let titleVal = attribute(element, kAXTitleAttribute) as? String
+            let valueVal = attribute(element, kAXValueAttribute) as? String
+            let enabledVal = attribute(element, kAXEnabledAttribute) as? Bool ?? false
+            let subrole = attribute(element, kAXSubroleAttribute) as? String
+            
+            let frameVal = attribute(element, kAXFrameAttribute)
+            let position: CGRect? = frameVal.map { CGRect(x: $0.origin.x, y: $0.origin.y, width: $0.size.width, height: $0.size.height) }
+            
+            // An element is focusable if it's a text field, button, checkbox, or radio button
+            let focusable: Bool
+            if role == .textField || role == .secureTextField || role == .button || role == .checkbox || role == .radioButton {
+                focusable = true
+            } else {
+                focusable = false
+            }
+            
+            elements.append(UIElementAnalysis(
+                role: role,
+                title: titleVal,
+                value: valueVal,
+                position: position,
+                enabled: enabledVal,
+                focusable: focusable
+            ))
+            
+            // Recurse into children (limit to 20 per level)
+            let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            for child in children.prefix(20) {
+                analyzeChildren(child, depth: depth + 1)
+            }
+        }
+        
+        // Start analysis from the window element
+        analyzeChildren(window, depth: 0)
+        
+        // Generate summary
+        let elementCount = elements.count
+        var categories: [String: Int] = [:]
+        for element in elements {
+            let roleKey = element.role.key
+            categories[roleKey, default: 0] += 1
+        }
+        
+        var summaryParts: [String] = []
+        summaryParts.append("\(elementCount) UI element\(elementCount == 1 ? "" : "s") detected")
+        if !categories.isEmpty {
+            let top3 = categories.sorted { $0.value > $1.value }.prefix(3)
+            for (role, count) in top3 {
+                summaryParts.append("\(count) \(role)")
+            }
+        }
+        summary = summaryParts.joined(separator: ". ")
+        
+        self.screenAnalysis = ScreenAnalysis(
+            windowTitle: title,
+            bundleID: bundleID,
+            elementCount: elementCount,
+            elements: elements,
+            summary: summary
+        )
+        
+        screenAnalysisState = .analyzed
+        notice = "Analysis complete: \(summary ?? "")"
+    }
+    
+    /// Analyze a specific window by bundle ID
+    func analyzeWindow(bundleID: String) async {
+        guard AXIsProcessTrusted() else {
+            screenAnalysisState = .error
+            return
+        }
+        screenAnalysisState = .analyzing
+        let window = try? frontmostAXWindow()
+        guard let window = window, window.owningApplication?.bundleIdentifier == bundleID else {
+            screenAnalysisState = .error
+            notice = "Window with bundle ID \(bundleID) not found among frontmost windows."
+            return
+        }
+        await analyzeCurrentWindow()
+    }
+    
+    /// Get role string key for categorization
+    func roleKey(_ role: UIElementRole) -> String {
+        role.rawValue
     }
 
     func selectWindow(_ filter: SCContentFilter) {

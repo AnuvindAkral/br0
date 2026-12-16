@@ -153,26 +153,26 @@ private struct CompanionCursorView: View {
                     if model.dwelling {
                         let diameter = CursorMotion.ringDiameter(for: model.rect)
                         Circle()
-                            .strokeBorder(SaytuckTheme.accent, lineWidth: 2)
+                            .strokeBorder(br0Theme.accent, lineWidth: 2)
                             .frame(width: diameter, height: diameter)
                             .offset(x: model.rect.midX - diameter / 2, y: model.rect.midY - diameter / 2)
                         CursorBrackets(rect: model.rect)
-                            .stroke(SaytuckTheme.accent, lineWidth: 2.5)
+                            .stroke(br0Theme.accent, lineWidth: 2.5)
                     }
                     CursorArrowShape()
-                        .fill(SaytuckTheme.accent)
+                        .fill(br0Theme.accent)
                         .overlay { CursorArrowShape().stroke(Color.white, lineWidth: 1.5) }
                         .frame(width: 22, height: 24)
                         .offset(x: model.position.x - 11, y: model.position.y)
                     if !model.label.isEmpty {
                         let chipX = min(model.position.x + 16, max(0, geometry.size.width - 170))
                         Text(model.label)
-                            .font(SaytuckTheme.notchCaption())
+                            .font(br0Theme.notchCaption())
                             .foregroundStyle(Color.white)
                             .lineLimit(1)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(SaytuckTheme.accent, in: Capsule())
+                            .background(br0Theme.accent, in: Capsule())
                             .offset(x: chipX, y: model.rect.maxY + 6)
                     }
                 }

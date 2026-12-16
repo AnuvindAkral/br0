@@ -46,8 +46,8 @@ struct TodayDashboardView: View {
             .padding(.bottom, 22)
             .frame(maxWidth: 820, alignment: .leading)
         }
-        .background(SaytuckTheme.canvas)
-        .foregroundStyle(SaytuckTheme.ink)
+        .background(br0Theme.canvas)
+        .foregroundStyle(br0Theme.ink)
     }
 
     private var header: some View {
@@ -66,32 +66,32 @@ struct TodayDashboardView: View {
 
     private var title: some View {
         Text("Today")
-            .font(SaytuckTheme.title()).tracking(-0.3)
+            .font(br0Theme.title()).tracking(-0.3)
             .accessibilityAddTraits(.isHeader)
     }
 
     private var date: some View {
         Text(Date.now.formatted(date: .complete, time: .omitted))
-            .font(SaytuckTheme.overLabel()).monospacedDigit()
-            .foregroundStyle(SaytuckTheme.secondary)
+            .font(br0Theme.overLabel()).monospacedDigit()
+            .foregroundStyle(br0Theme.secondary)
     }
 
     private var nextMeetingStrip: some View {
         HStack(spacing: 14) {
             Image(systemName: "calendar")
-                .font(SaytuckTheme.icon(15, weight: .medium))
-                .foregroundStyle(SaytuckTheme.ink)
+                .font(br0Theme.icon(15, weight: .medium))
+                .foregroundStyle(br0Theme.ink)
                 .frame(width: 24)
                 .accessibilityHidden(true)
 
             if let meeting = nextMeeting {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(meeting.title)
-                        .font(SaytuckTheme.choice(selected: true))
+                        .font(br0Theme.choice(selected: true))
                         .lineLimit(1)
                     Text(meeting.start.formatted(date: .omitted, time: .shortened))
-                        .font(SaytuckTheme.metaTabular())
-                        .foregroundStyle(SaytuckTheme.secondary)
+                        .font(br0Theme.metaTabular())
+                        .foregroundStyle(br0Theme.secondary)
                 }
                 Spacer(minLength: 8)
                 if meeting.joinURL != nil {
@@ -110,7 +110,7 @@ struct TodayDashboardView: View {
                         .font(.system(size: 15, weight: .medium))
                     Text(state.calendarSnapshotReady ? "Your next meeting will show here." : "Connect Calendar to see what’s coming up.")
                         .font(.system(size: 13))
-                        .foregroundStyle(SaytuckTheme.secondary)
+                        .foregroundStyle(br0Theme.secondary)
                 }
                 Spacer(minLength: 8)
                 Button(state.calendarSnapshotReady ? "Refresh" : "Meetings") {
@@ -118,17 +118,17 @@ struct TodayDashboardView: View {
                     else { openMeetings() }
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(SaytuckTheme.accent)
+                .foregroundStyle(br0Theme.accent)
                 .fixedSize()
             }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .frame(minHeight: 66)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: SaytuckTheme.radiusCard))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: br0Theme.radiusCard))
         .overlay {
-            RoundedRectangle(cornerRadius: SaytuckTheme.radiusCard)
-                .strokeBorder(SaytuckTheme.line, lineWidth: 1)
+            RoundedRectangle(cornerRadius: br0Theme.radiusCard)
+                .strokeBorder(br0Theme.line, lineWidth: 1)
                 .allowsHitTesting(false)
         }
     }
@@ -137,11 +137,11 @@ struct TodayDashboardView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 9) {
                 Circle()
-                    .fill(isCapturing ? SaytuckTheme.recordingRed : SaytuckTheme.line)
+                    .fill(isCapturing ? br0Theme.recordingRed : br0Theme.line)
                     .frame(width: 8, height: 8)
                     .accessibilityHidden(true)
                 Text(captureTitle)
-                    .font(SaytuckTheme.section())
+                    .font(br0Theme.section())
                 Spacer()
                 Menu {
                     if state.canRecordBothSources {
@@ -154,7 +154,7 @@ struct TodayDashboardView: View {
                         .disabled(state.captureBusy)
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(SaytuckTheme.icon(15, weight: .medium))
+                        .font(br0Theme.icon(15, weight: .medium))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -173,7 +173,7 @@ struct TodayDashboardView: View {
                 } label: {
                     Label(captureActionTitle, systemImage: isCapturing ? "stop.fill" : "waveform")
                 }
-                .buttonStyle(SaytuckPrimaryButton())
+                .buttonStyle(br0PrimaryButton())
                 .disabled(state.systemAudioChanging || (!isCapturing && state.captureBusy))
 
                 Spacer(minLength: 8)
@@ -181,22 +181,22 @@ struct TodayDashboardView: View {
                     ProgressView().controlSize(.small)
                 }
                 Text(captureDetail)
-                    .font(SaytuckTheme.caption())
-                    .foregroundStyle(SaytuckTheme.secondary)
+                    .font(br0Theme.caption())
+                    .foregroundStyle(br0Theme.secondary)
                     .multilineTextAlignment(.trailing)
                     .lineLimit(2)
             }
 
             Rectangle()
-                .fill(SaytuckTheme.line.opacity(0.8))
+                .fill(br0Theme.line.opacity(0.8))
                 .frame(height: 1)
 
             if let notes = transcriptPreview {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(state.isProcessing ? "Transcribing…" : "Source transcript")
-                        .font(SaytuckTheme.overLabel())
+                        .font(br0Theme.overLabel())
                     Text(notes)
-                        .font(SaytuckTheme.reading())
+                        .font(br0Theme.reading())
                         .lineSpacing(4)
                         .lineLimit(6)
                         .textSelection(.enabled)
@@ -205,16 +205,16 @@ struct TodayDashboardView: View {
             } else {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: state.isProcessing ? "text.magnifyingglass" : "lock.fill")
-                        .foregroundStyle(SaytuckTheme.companionSignal)
+                        .foregroundStyle(br0Theme.companionSignal)
                         .padding(.top, 2)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(state.isProcessing ? "Transcribing on this Mac" : "Transcript appears after you stop")
-                            .font(SaytuckTheme.choice(selected: true))
+                            .font(br0Theme.choice(selected: true))
                         Text(state.isProcessing
                              ? "The original recording stays here while br0 prepares your notes."
                              : "Recording is visible and starts only when you choose it.")
                             .font(.system(size: 13))
-                            .foregroundStyle(SaytuckTheme.secondary)
+                            .foregroundStyle(br0Theme.secondary)
                     }
                     Spacer(minLength: 0)
                 }
@@ -223,10 +223,10 @@ struct TodayDashboardView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 16))
         .overlay {
             RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(SaytuckTheme.line.opacity(0.72), lineWidth: 1)
+                .strokeBorder(br0Theme.line.opacity(0.72), lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isCapturing || state.isProcessing)
@@ -241,7 +241,7 @@ struct TodayDashboardView: View {
     private var notesPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Meeting summary")
-                .font(SaytuckTheme.heading(19))
+                .font(br0Theme.heading(19))
                 .accessibilityAddTraits(.isHeader)
 
             if let summary = meetingNotePreview {
@@ -261,7 +261,7 @@ struct TodayDashboardView: View {
                     openTalk()
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(SaytuckTheme.accent)
+                .foregroundStyle(br0Theme.accent)
                 .disabled(state.assistant.isReplying)
             } else if state.isProcessing {
                 ProgressView("Preparing your notes")
@@ -271,33 +271,33 @@ struct TodayDashboardView: View {
                 Text("Your summary and follow-up points will appear here after a meeting recording is transcribed.")
                     .font(.system(size: 14))
                     .lineSpacing(4)
-                    .foregroundStyle(SaytuckTheme.secondary)
+                    .foregroundStyle(br0Theme.secondary)
                 Spacer(minLength: 0)
             }
 
             Rectangle()
-                .fill(SaytuckTheme.line.opacity(0.8))
+                .fill(br0Theme.line.opacity(0.8))
                 .frame(height: 1)
 
             HStack(spacing: 9) {
                 Image(systemName: "doc.text")
-                    .foregroundStyle(SaytuckTheme.companionSignal)
+                    .foregroundStyle(br0Theme.companionSignal)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.meetingNotes.isEmpty ? "Saved on this Mac" : "Meeting notes")
                         .font(.system(size: 13, weight: .medium))
                     Text(state.meetingNotes.isEmpty ? "Nothing recorded yet" : "Open in Meetings or History")
                         .font(.system(size: 12))
-                        .foregroundStyle(SaytuckTheme.secondary)
+                        .foregroundStyle(br0Theme.secondary)
                 }
                 Spacer(minLength: 0)
             }
         }
         .padding(18)
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)
-        .background(SaytuckTheme.source.opacity(0.58), in: RoundedRectangle(cornerRadius: 16))
+        .background(br0Theme.source.opacity(0.58), in: RoundedRectangle(cornerRadius: 16))
         .overlay {
             RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(SaytuckTheme.line.opacity(0.38), lineWidth: 1)
+                .strokeBorder(br0Theme.line.opacity(0.38), lineWidth: 1)
                 .allowsHitTesting(false)
         }
     }
@@ -311,7 +311,7 @@ struct TodayDashboardView: View {
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(SaytuckTheme.accent, in: Circle())
+                    .background(br0Theme.accent, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -320,29 +320,29 @@ struct TodayDashboardView: View {
 
             Text(state.isRecording ? "Listening…" : "Dictate anywhere…")
                 .font(.system(size: 15))
-                .foregroundStyle(SaytuckTheme.secondary)
+                .foregroundStyle(br0Theme.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Text("⌘⇧D")
                 .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .foregroundStyle(SaytuckTheme.secondary)
+                .foregroundStyle(br0Theme.secondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(SaytuckTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
+                .background(br0Theme.canvas, in: RoundedRectangle(cornerRadius: 8))
 
             Button("Open Talk", action: openTalk)
                 .buttonStyle(.plain)
-                .foregroundStyle(SaytuckTheme.ink)
+                .foregroundStyle(br0Theme.ink)
                 .padding(.horizontal, 13)
                 .frame(minHeight: 42)
-                .background(SaytuckTheme.canvas, in: RoundedRectangle(cornerRadius: 10))
+                .background(br0Theme.canvas, in: RoundedRectangle(cornerRadius: 10))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 18))
         .overlay {
             RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(SaytuckTheme.line.opacity(0.8), lineWidth: 1)
+                .strokeBorder(br0Theme.line.opacity(0.8), lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .accessibilityElement(children: .contain)
@@ -396,7 +396,7 @@ private struct AudioRibbon: View {
                         if point == 0 { path.move(to: position) }
                         else { path.addLine(to: position) }
                     }
-                    let colors = [SaytuckTheme.accent.opacity(0.72), SaytuckTheme.companionSignal.opacity(0.34), SaytuckTheme.accent.opacity(0.28)]
+                    let colors = [br0Theme.accent.opacity(0.72), br0Theme.companionSignal.opacity(0.34), br0Theme.accent.opacity(0.28)]
                     context.stroke(path, with: .color(colors[ribbon]), style: StrokeStyle(lineWidth: ribbon == 0 ? 2.2 : 1.2, lineCap: .round))
                 }
             }
@@ -416,20 +416,20 @@ struct SpeechDictionaryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Your words")
-                    .font(SaytuckTheme.heading(32))
+                    .font(br0Theme.heading(32))
                     .accessibilityAddTraits(.isHeader)
                 Text("Keep names and phrases br0 should recognize when it transcribes your voice. This list stays on this Mac.")
                     .font(.system(size: 15))
-                    .foregroundStyle(SaytuckTheme.secondary)
+                    .foregroundStyle(br0Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(alignment: .firstTextBaseline) {
                     Text("Personal dictionary")
-                        .font(SaytuckTheme.heading(20))
+                        .font(br0Theme.heading(20))
                     Spacer()
                     Text("\(phrases.count) of \(SpeechVocabulary.limit)")
                         .font(.system(size: 12, weight: .medium).monospacedDigit())
-                        .foregroundStyle(SaytuckTheme.secondary)
+                        .foregroundStyle(br0Theme.secondary)
                 }
 
                 TextEditor(text: $state.speechVocabulary)
@@ -437,23 +437,23 @@ struct SpeechDictionaryView: View {
                     .scrollContentBackground(.hidden)
                     .padding(12)
                     .frame(minHeight: 260)
-                    .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+                    .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 14))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14)
-                            .strokeBorder(SaytuckTheme.line.opacity(0.75), lineWidth: 1)
+                            .strokeBorder(br0Theme.line.opacity(0.75), lineWidth: 1)
                             .allowsHitTesting(false)
                     }
                     .accessibilityLabel("Personal dictionary, one phrase per line")
 
                 Text("One name or phrase per line. Transcription uses the first 100 unique entries.")
                     .font(.system(size: 13))
-                    .foregroundStyle(SaytuckTheme.secondary)
+                    .foregroundStyle(br0Theme.secondary)
             }
             .padding(28)
             .frame(maxWidth: 820, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(SaytuckTheme.canvas)
-        .foregroundStyle(SaytuckTheme.ink)
+        .background(br0Theme.canvas)
+        .foregroundStyle(br0Theme.ink)
     }
 }

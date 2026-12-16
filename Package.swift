@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "VoiceForge",
+    name: "br0",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "VoiceForge", targets: ["VoiceForge"]),
+        .executable(name: "br0", targets: ["br0"]),
     ],
     targets: [
         .executableTarget(
-            name: "VoiceForge",
+            name: "br0",
             path: "Sources/VoiceForge",
             resources: [.process("Resources")],
             linkerSettings: [

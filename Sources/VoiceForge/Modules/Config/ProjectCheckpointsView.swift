@@ -8,16 +8,16 @@ struct ProjectCheckpointsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Save where you left off and what you’ll do next.")
-                .foregroundStyle(SaytuckTheme.secondary)
+                .foregroundStyle(br0Theme.secondary)
 
             if let error = model.error {
-                Text(error).font(.callout).foregroundStyle(SaytuckTheme.accent)
+                Text(error).font(.callout).foregroundStyle(br0Theme.accent)
                     .textSelection(.enabled)
             }
 
             if model.loaded {
                 if model.checkpoints.isEmpty && model.saved == nil {
-                    Text("No saved checkpoints yet.").font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                    Text("No saved checkpoints yet.").font(.callout).foregroundStyle(br0Theme.secondary)
                 }
 
                 HStack(alignment: .top, spacing: 16) {
@@ -61,12 +61,12 @@ struct ProjectCheckpointsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.name).font(.callout.weight(.medium)).lineLimit(2)
                                 Text(item.updatedAt, format: .dateTime.month(.abbreviated).day())
-                                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                                    .font(.caption).foregroundStyle(br0Theme.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(8)
-                            .foregroundStyle(selected ? SaytuckTheme.accent : SaytuckTheme.ink)
-                            .background(selected ? SaytuckTheme.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(selected ? br0Theme.accent : br0Theme.ink)
+                            .background(selected ? br0Theme.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -85,7 +85,7 @@ struct ProjectCheckpointsView: View {
         VStack(alignment: .leading, spacing: 13) {
             if let saved = model.saved {
                 Text("Saved \(saved.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             Text("Project name").font(.callout.weight(.medium)).accessibilityHidden(true)
             TextField("Project name", text: $model.draft.name)
@@ -100,7 +100,7 @@ struct ProjectCheckpointsView: View {
 
             if model.exceedsLimits {
                 Text("Use up to 100 characters for the name and 2,500 for each note.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.accent)
+                    .font(.caption).foregroundStyle(br0Theme.accent)
             }
 
             ViewThatFits(in: .horizontal) {
@@ -123,12 +123,12 @@ struct ProjectCheckpointsView: View {
         .textFieldStyle(.roundedBorder)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var saveButton: some View {
         Button("Save checkpoint", action: model.save)
-            .buttonStyle(SaytuckPrimaryButton())
+            .buttonStyle(br0PrimaryButton())
             .disabled(!model.canSave)
             .keyboardShortcut("s", modifiers: .command)
     }

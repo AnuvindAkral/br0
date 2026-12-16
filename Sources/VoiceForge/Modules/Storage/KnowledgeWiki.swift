@@ -44,8 +44,8 @@ struct KnowledgeWiki {
 
             let originURL = try Self.checkedOrigin(originURL)
             let page = Page(
-                filename: Self.digest(["saytuck-note-v1", sourceLabel, sourceText, question, answer, originURL?.absoluteString ?? ""]) + ".md",
-                sourceFilename: Self.digest(["saytuck-source-v1", sourceText]) + ".md",
+                filename: Self.digest(["br0-note-v1", sourceLabel, sourceText, question, answer, originURL?.absoluteString ?? ""]) + ".md",
+                sourceFilename: Self.digest(["br0-source-v1", sourceText]) + ".md",
                 title: Self.singleLine(title, defaultValue: "Saved Ask session"),
                 savedAt: Date().ISO8601Format(), originURL: originURL
             )

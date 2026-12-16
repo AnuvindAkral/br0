@@ -24,7 +24,7 @@ struct SettingsView: View {
                 }
                 .disabled(state.captureBusy)
                 Text("Recognition uses the selected language model on this Mac.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 Toggle("Voice shortcuts", isOn: $state.voiceShortcutsEnabled)
                     .disabled(state.captureBusy)
                 if state.voiceShortcutsEnabled {
@@ -33,12 +33,12 @@ struct SettingsView: View {
                     Text(state.commandVoiceShortcut
                          ? "Hold Right Control or double-tap the same Command key to dictate. Tap Command once to finish, or hold it for two seconds and release to finish."
                          : "Hold Right Control to dictate. Release to finish.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                     Text("Escape cancels. Accessibility allows shortcuts and insertion in other apps.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 } else {
                     Text("br0 ignores Command and Right Control. Use the voice button to dictate.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
             }
             Section("Permissions") {
@@ -62,13 +62,13 @@ struct SettingsView: View {
                     Button("Add casual examples") { state.addCasualVocabulary() }
                 }.font(.caption)
                 Text("Add names, slang or short phrases, one per line. macOS gives these words more weight during on-device transcription.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             Section("Notch") {
                 Toggle("Enable br0 at the notch", isOn: $state.showIdleNotch)
                 Toggle("Show on hover", isOn: $state.notchOpensOnHover)
                 Text("On Macs with a camera cutout, br0 stays hidden until you hover or a br0 notification arrives.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 Toggle("Play a sound when text is ready", isOn: $state.playSoundCues)
                 Picker("Position", selection: $state.notchPlacement) {
                     ForEach(NotchOverlay.Placement.allCases) { Text($0.label).tag($0) }
@@ -87,20 +87,20 @@ struct SettingsView: View {
                         Button("Open Automation settings") { state.openNotchPlaybackSettings() }
                     }
                     Text(state.notchPlaybackStatus.isEmpty ? (state.notchMediaPlayer == .system ? "Follows the active macOS Now Playing app. Some players do not provide metadata or shuffle." : "Open the player, then connect with macOS Automation.") : state.notchPlaybackStatus)
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
                 Toggle("Keep the last 10 copied texts", isOn: $state.notchClipboardEnabled)
                 Text("Starts with your next copy. Recent history stays in memory. Star up to 10 clips to save them on this Mac. Favorites stay available when recent capture is off. Copies marked private by their app are skipped.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 if state.notchClipboardEnabled {
                     Button("Clear clipboard history") { state.clearNotchClipboard() }
                 }
                 Toggle("Ask to record when a meeting starts", isOn: $state.meetingRemindersEnabled)
                 Text("Uses your connected Calendar. br0 asks before recording microphone and Mac audio. It does not add a bot to the call.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 Toggle("Proactive suggestions", isOn: $state.proactiveEnabled)
                 Text("Off by default. When on, br0 may speak up once shortly before a meeting. It never records, sends, or reads other apps by itself.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 if state.proactiveEnabled {
                     Toggle("Meeting starting soon", isOn: $state.proactiveMeetingEnabled)
                 }
@@ -120,7 +120,7 @@ struct SettingsView: View {
                 }
                 Button("Show today’s brief") { state.showMorningBrief() }
                 Text("Checks on your first login or wake from 5 AM until noon, with the chosen time as a backup. Enable startup so you don’t need to open br0 yourself. Closing its window keeps it available; Quit stops checks until the next launch. Calendar needs Connect Calendar above. The brief makes no AI request.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             Section("Local data") {
                 KnowledgeStorageSummary(assistant: state.assistant)
@@ -178,7 +178,7 @@ struct WingLookSettings: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Orb preview").font(.system(size: 14, weight: .medium))
                     Text(reduceMotion || look.orbMotion == .still ? "A still sample. No recording or model use." : "Hover to preview. No recording or model use.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -189,7 +189,7 @@ struct WingLookSettings: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Orb preview, \(look.orbStyle.label), \(look.orbMotion.label)")
             Text("Appearance choices stay on this Mac. Reduce Motion still applies. Album colors stay inside the music area.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
             Button("Restore defaults") { look = .default }
                 .disabled(look == .default)
         }
@@ -211,7 +211,7 @@ private struct LocalDataExportControls: View {
                 }
             }
             Text("macOS verifies it’s you before copying all local br0 data. Your Mac password stays with macOS.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !verification.message.isEmpty {
                 Text(verification.message).font(.callout).textSelection(.enabled)
@@ -230,7 +230,7 @@ private struct StartupSettings: View {
         Toggle("Start br0 when I log in", isOn: Binding(
             get: { service.enabled || service.needsApproval }, set: { service.setEnabled($0) }
         ))
-        Text(service.explanation).font(.caption).foregroundStyle(SaytuckTheme.secondary)
+        Text(service.explanation).font(.caption).foregroundStyle(br0Theme.secondary)
         if service.needsApproval {
             Button("Open Login Items") { service.openLoginSettings() }
         }
@@ -266,17 +266,17 @@ private struct WritingStyleSettings: View {
                         } else if value.count < 800 { entry.wasShortened = false }
                     }
                 Text("\(assistant.writingPreferences.count) / 800 characters").monospacedDigit().font(.caption)
-                    .foregroundStyle(SaytuckTheme.secondary)
+                    .foregroundStyle(br0Theme.secondary)
                 if entry.wasShortened {
                     Text("Kept the first 800 characters. Shorten your text before adding more.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.accent)
+                        .font(.caption).foregroundStyle(br0Theme.accent)
                 }
                 Text("Optional. For example: keep my lowercase, use short sentences, preserve yaar. These preferences accompany Ask, Teach me and file-reading requests to your chosen model, and local meeting summaries.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 Button("Clear writing preferences") { assistant.writingPreferences = "" }
                 Toggle("Learn from edited drafts I save", isOn: $assistant.learnFromEdits)
                 Text("After two edits, br0 uses length, greetings and lists from up to eight saved edits for local writing. Pause here or forget the pattern. Existing drafts stay in History.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 if assistant.habits.count > 0 {
                     Text(assistant.habits.guidance.isEmpty ? "One edit learned" : assistant.habits.guidance)
                     Button("Forget learned style") { assistant.forgetHabits() }
@@ -303,7 +303,7 @@ private struct WritingExamplesSettings: View {
                     .disabled(assistant.writingExamples.isEmpty)
             }.font(.caption)
             Text("Optional. Paste a short sample you wrote. br0 keeps it on this Mac and includes it in Ask, Teach me and file-reading requests to your selected model as a guide to tone and wording.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
         }
     }
 }
@@ -319,7 +319,7 @@ private struct AssistantSettingsView: View {
     var body: some View {
         Section("AI model") {
             Text("This model runs on your Mac. To review a single question for an external provider, choose Ask another AI in Talk.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
             Picker("Provider", selection: Binding(
                 get: { assistant.configuration.provider },
                 set: { assistant.chooseProvider($0); keyEntry.value = "" }
@@ -328,16 +328,16 @@ private struct AssistantSettingsView: View {
             }
             if assistant.configuration.provider == .apple {
                 Text("Uses Apple’s on-device model when Apple Intelligence is available.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             } else {
                 TextField("Local server URL", text: $assistant.configuration.baseURL)
                 TextField("Model name", text: $assistant.configuration.model)
                 if assistant.configuration.provider == .ollama {
                     Text("Start Ollama and select a model you have already downloaded.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
                 Text(assistant.localProvider ? "Requests go to a service on this Mac. Use a downloaded local model." : "Use localhost, 127.0.0.1 or ::1. br0 blocks external model addresses.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 SecureField("Local server key (if required)",
                             text: $keyEntry.value)
                 HStack {
@@ -345,7 +345,7 @@ private struct AssistantSettingsView: View {
                     Button("Remove Saved Key") { assistant.removeKey(); keyEntry.value = "" }
                 }
                 if !assistant.credentialStatus.isEmpty {
-                    Text(assistant.credentialStatus).font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    Text(assistant.credentialStatus).font(.caption).foregroundStyle(br0Theme.secondary)
                 }
             }
         }
@@ -360,7 +360,7 @@ struct SpeechSetupControl: View {
         if state.preparingSpeech {
             ProgressView().controlSize(.small).accessibilityLabel("Preparing speech model")
         } else if state.speechAuthorized {
-            Text("Ready").foregroundStyle(SaytuckTheme.secondary)
+            Text("Ready").foregroundStyle(br0Theme.secondary)
         } else if case .unsupported = state.speechModelStatus {
             SettingsLink { Text("Choose Language") }
         } else {

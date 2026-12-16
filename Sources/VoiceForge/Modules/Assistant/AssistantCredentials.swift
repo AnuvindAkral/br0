@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum AssistantCredentials {
-    private static let service = "Saytuck.Assistant.ProviderKey"
+    private static let service = "br0.Assistant.ProviderKey"
 
     static func read(configuration: AssistantConfiguration) throws -> String? {
         if configuration.provider == .apple { return nil }

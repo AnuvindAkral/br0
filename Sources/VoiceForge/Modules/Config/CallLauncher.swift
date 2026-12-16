@@ -57,7 +57,7 @@ struct CallLauncher: View {
             if !entry.feedback.isEmpty { Text(entry.feedback).font(.caption) }
             else if !entry.link.isEmpty {
                 Text(invite?.url.host ?? "Check the invite or open the app directly.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
         }
     }

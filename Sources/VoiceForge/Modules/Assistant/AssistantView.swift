@@ -80,7 +80,7 @@ struct AssistantView: View {
 
     var body: some View {
         conversationStage
-        .foregroundStyle(SaytuckTheme.ink).tint(SaytuckTheme.accent)
+        .foregroundStyle(br0Theme.ink).tint(br0Theme.accent)
         .confirmationDialog("Send to \(assistant.remoteDestination)?", isPresented: $assistant.requestRemoteApproval, titleVisibility: .visible) {
             Button("Send to provider") { assistant.approveRemoteAndSend() }
             Button("Cancel", role: .cancel) {}
@@ -147,7 +147,7 @@ struct AssistantView: View {
     private var projectSheet: some View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("Project checkpoints").font(SaytuckTheme.heading(27))
+                    Text("Project checkpoints").font(br0Theme.heading(27))
                     Spacer()
                     Button("Done", role: .cancel) { presentation.showProjects = false }
                 }
@@ -162,7 +162,7 @@ struct AssistantView: View {
                 }
             }
             .padding(24).frame(minWidth: 520, idealWidth: 640, minHeight: 470, idealHeight: 600)
-            .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+            .background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
     }
 
     private var conversationStage: some View {
@@ -174,9 +174,9 @@ struct AssistantView: View {
                         if assistant.messages.isEmpty {
                             VStack(alignment: .leading, spacing: 9) {
                                 Text("What’s on your mind?")
-                                    .font(SaytuckTheme.heading(compact ? 31 : 36)).accessibilityAddTraits(.isHeader)
+                                    .font(br0Theme.heading(compact ? 31 : 36)).accessibilityAddTraits(.isHeader)
                                 Text("Talk it through. We’ll find the next step.")
-                                    .font(.system(size: 14)).foregroundStyle(SaytuckTheme.secondary)
+                                    .font(.system(size: 14)).foregroundStyle(br0Theme.secondary)
                             }.padding(.top, compact ? 8 : 22)
                             homeActions
                             Button(presentation.showSample ? "Close example" : "Try a client-call example") {
@@ -192,11 +192,11 @@ struct AssistantView: View {
                         }
                         if let error = assistant.error {
                             Label(error, systemImage: "exclamationmark.circle")
-                                .font(.callout).foregroundStyle(SaytuckTheme.accent).textSelection(.enabled)
+                                .font(.callout).foregroundStyle(br0Theme.accent).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let notice = assistant.notice {
-                            Text(notice).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                            Text(notice).font(.callout).foregroundStyle(br0Theme.secondary)
                         }
                     }
                     .padding(.horizontal, compact ? 23 : 30).padding(.vertical, 18)
@@ -238,7 +238,7 @@ struct AssistantView: View {
                 .padding(.horizontal, compact ? 28 : 42).padding(.bottom, compact ? 16 : 20)
                 .frame(maxWidth: 804).frame(maxWidth: .infinity)
         }
-        .background(SaytuckTheme.companionCanvas)
+        .background(br0Theme.companionCanvas)
     }
 
     private var composerViewportHeight: CGFloat {
@@ -281,12 +281,12 @@ struct AssistantView: View {
     private func homeActionLabel(_ title: String, symbol: String, detail: String) -> some View {
         HStack(spacing: 13) {
             Image(systemName: symbol).font(.system(size: 18, weight: .regular))
-                .foregroundStyle(SaytuckTheme.companionSignal).frame(width: 24)
+                .foregroundStyle(br0Theme.companionSignal).frame(width: 24)
                 .accessibilityHidden(true)
             Text(title).font(.system(size: 14, weight: .medium))
             Spacer(minLength: 8)
             Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium))
-                .foregroundStyle(SaytuckTheme.secondary).accessibilityHidden(true)
+                .foregroundStyle(br0Theme.secondary).accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10).padding(.vertical, 9)
@@ -299,7 +299,7 @@ struct AssistantView: View {
             if compact { Image(nsImage: NSApp.applicationIconImage)
                 .resizable().interpolation(.high).frame(width: 29, height: 29).accessibilityHidden(true)
             }
-            Text(compact ? "br0" : "Talk").font(SaytuckTheme.heading(compact ? 23 : 22))
+            Text(compact ? "br0" : "Talk").font(br0Theme.heading(compact ? 23 : 22))
             Spacer(minLength: 8)
             compactIcon("Today", symbol: "calendar") { state.showMorningBrief() }
             Menu {
@@ -324,14 +324,14 @@ struct AssistantView: View {
                 Image(systemName: "ellipsis").frame(width: 28, height: 30)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .tint(SaytuckTheme.companionSignal)
+            .tint(br0Theme.companionSignal)
             .accessibilityLabel("More br0 actions").help("More br0 actions")
             compactIcon(compact ? "Open workspace" : "Compact view", symbol: compact ? "rectangle.expand.vertical" : "rectangle.compress.vertical") {
                 state.compactWorkspace = !compact
             }
         }
         .padding(.horizontal, compact ? 20 : 30).padding(.vertical, 12)
-        .background(SaytuckTheme.companionHeader)
+        .background(br0Theme.companionHeader)
     }
 
     private var compactComposer: some View {
@@ -348,12 +348,12 @@ struct AssistantView: View {
                             }.buttonStyle(.link).disabled(assistant.isReplying || voice.isActive)
                         }
                     }
-                    .tint(SaytuckTheme.companionSignal)
+                    .tint(br0Theme.companionSignal)
                     compactIcon("Remove attached source", symbol: "xmark") { assistant.attachedContext = nil }
                         .disabled(assistant.isReplying || voice.isActive)
                 }
                 .font(.callout).padding(8)
-                .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 9))
+                .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 9))
                 .transition(.opacity)
             }
             TextEditor(text: $assistant.draft)
@@ -362,7 +362,7 @@ struct AssistantView: View {
                 .overlay(alignment: .topLeading) {
                     if assistant.draft.isEmpty {
                         Text(state.yapMode ? "Get it all out…" : "Tell me what you’re working on…")
-                            .font(.system(size: 16)).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.system(size: 16)).foregroundStyle(br0Theme.secondary)
                             .padding(.leading, 5).padding(.top, 6)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
@@ -373,7 +373,7 @@ struct AssistantView: View {
                 voiceControls
             } else if state.isRecordingQuestion {
                 HStack {
-                    Label("Listening", systemImage: "waveform").foregroundStyle(SaytuckTheme.accent)
+                    Label("Listening", systemImage: "waveform").foregroundStyle(br0Theme.accent)
                     ProgressView(value: state.audioLevel).frame(maxWidth: 70).accessibilityLabel("Microphone level")
                     Spacer()
                     Button("Cancel") { state.cancelRecording() }.buttonStyle(.link)
@@ -398,7 +398,7 @@ struct AssistantView: View {
                 }
                 Menu { attachmentActions } label: { Image(systemName: "paperclip").frame(width: 26, height: 30) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .tint(SaytuckTheme.companionSignal)
+                    .tint(br0Theme.companionSignal)
                     .accessibilityLabel("Attach source").help("Attach source").disabled(assistant.isReplying || voice.isActive)
                 compactIcon("Voice conversation", symbol: "waveform.circle") { state.beginVoiceConversation() }
                     .disabled(voice.isActive || state.captureBusy || assistant.isReplying || !assistant.draft.isEmpty || state.yapMode)
@@ -410,27 +410,27 @@ struct AssistantView: View {
             }
             if !assistant.effectiveWritingExamples.isEmpty {
                 Text("Your writing examples are included.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             if !assistant.effectiveWritingPreferences.isEmpty {
                 DisclosureGroup("Your writing style is included", isExpanded: $presentation.styleExpanded) {
                     ScrollView {
                         Text(assistant.effectiveWritingPreferences).font(.caption).textSelection(.enabled)
                     }.frame(maxHeight: 70)
-                }.font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                }.font(.caption).foregroundStyle(br0Theme.secondary)
             }
             if state.yapMode {
                 Text("Make a plan saves your original note. Up to 6,000 characters.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             questionRecovery
         }
         .padding(12)
-        .background(SaytuckTheme.companionInset, in: RoundedRectangle(cornerRadius: 14))
+        .background(br0Theme.companionInset, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(state.isRecordingQuestion ? SaytuckTheme.accent : SaytuckTheme.ink.opacity(0.14), lineWidth: 1)
+                .strokeBorder(state.isRecordingQuestion ? br0Theme.accent : br0Theme.ink.opacity(0.14), lineWidth: 1)
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.isRecordingQuestion)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: assistant.attachedContext != nil)
@@ -466,7 +466,7 @@ struct AssistantView: View {
                 }.font(.callout)
             }
         }.padding(10)
-            .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 9))
+            .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func attachMemory(_ memory: PersonalMemory) {
@@ -488,13 +488,13 @@ struct AssistantView: View {
             }
             Spacer(minLength: 4)
             Button("Ask another AI…") { presentation.showProvider = true }
-                .buttonStyle(.link).tint(SaytuckTheme.companionSignal)
+                .buttonStyle(.link).tint(br0Theme.companionSignal)
                 .disabled(state.captureBusy || voice.isActive || assistant.isReplying)
             SettingsLink { Text("Change model") }.fixedSize().disabled(voice.isActive)
-                .buttonStyle(.link).tint(SaytuckTheme.companionSignal)
+                .buttonStyle(.link).tint(br0Theme.companionSignal)
                 .help("Choose the model and destination for your next question")
         }
-        .font(.system(size: 12)).foregroundStyle(SaytuckTheme.secondary)
+        .font(.system(size: 12)).foregroundStyle(br0Theme.secondary)
     }
 
     @ViewBuilder private var questionRecovery: some View {
@@ -502,7 +502,7 @@ struct AssistantView: View {
             HStack(alignment: .top, spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(state.status).fixedSize(horizontal: false, vertical: true)
-            }.font(.callout).foregroundStyle(SaytuckTheme.secondary)
+            }.font(.callout).foregroundStyle(br0Theme.secondary)
                 .accessibilityElement(children: .combine)
         }
         if !voice.isActive, !assistant.isReplying, assistant.messages.last?.role == "user", assistant.draft.isEmpty {
@@ -554,7 +554,7 @@ struct AssistantView: View {
                 }
                 assistant.send()
             } label: { Label(state.yapMode ? "Make a plan" : "Send", systemImage: "arrow.up") }
-                .buttonStyle(SaytuckPrimaryButton()).keyboardShortcut(.return, modifiers: .command)
+                .buttonStyle(br0PrimaryButton()).keyboardShortcut(.return, modifiers: .command)
                 .disabled(assistant.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !state.canSendAssistantQuestion)
         }
     }
@@ -584,20 +584,20 @@ struct AssistantView: View {
 
     private var example: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("A request isn’t a promise").font(SaytuckTheme.heading(23))
+            Text("A request isn’t a promise").font(br0Theme.heading(23))
             Text("Example conversation").font(.callout.weight(.medium))
             Text(sampleSource).font(.system(size: 14)).lineSpacing(5).textSelection(.enabled)
             Text("Friday was requested. Monday was agreed. Compare both before you send.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack { exampleActions }
                 VStack(alignment: .leading, spacing: 10) { exampleActions }
             }
             Text("Illustrative text. This example draft is prewritten, not a model result.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 14))
+        .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 14))
     }
 
     @ViewBuilder private var exampleActions: some View {
@@ -614,7 +614,7 @@ struct AssistantView: View {
     private func messageRow(_ message: AssistantMessage) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(message.role == "user" ? "You" : "br0")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(SaytuckTheme.secondary)
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(br0Theme.secondary)
             if message.role == "assistant",
                let formatted = try? AttributedString(markdown: message.content,
                   options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
@@ -649,7 +649,7 @@ struct AssistantView: View {
                 if let receipt = assistant.conversation.receipts?[message.id.uuidString] {
                     DisclosureGroup("Generated with \(receipt.provider)") {
                         Text(receipt.route).textSelection(.enabled)
-                    }.font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    }.font(.caption).foregroundStyle(br0Theme.secondary)
                 }
             }
         }.padding(.vertical, 12)
@@ -657,9 +657,9 @@ struct AssistantView: View {
 
     private var draftReview: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Make it yours").font(SaytuckTheme.heading(28))
+            Text("Make it yours").font(br0Theme.heading(28))
             Text("Check names, dates and who agreed to what. Edit before you reuse it.")
-                .foregroundStyle(SaytuckTheme.secondary)
+                .foregroundStyle(br0Theme.secondary)
             GeometryReader { geometry in
                 if geometry.size.width >= 680 {
                     HStack(alignment: .top, spacing: 20) {
@@ -677,7 +677,7 @@ struct AssistantView: View {
                 let extra = DraftReview.numbersToCheck(in: presentation.editedText, source: source.displayText)
                 if !extra.isEmpty {
                     Label("Numbers absent from the source: \(extra.prefix(8).joined(separator: ", "))", systemImage: "exclamationmark.circle")
-                        .font(.callout).foregroundStyle(SaytuckTheme.ink)
+                        .font(.callout).foregroundStyle(br0Theme.ink)
                 }
                 Toggle("I compared this draft with the source", isOn: $presentation.checkedSource)
                     .toggleStyle(.checkbox).font(.callout)
@@ -695,17 +695,17 @@ struct AssistantView: View {
                 Spacer()
                 Button("Copy draft") { state.copyText(presentation.editedText) }
                     .disabled(presentation.editedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("Save to history") { saveReviewedDraft() }.buttonStyle(SaytuckPrimaryButton())
+                Button("Save to history") { saveReviewedDraft() }.buttonStyle(br0PrimaryButton())
                     .disabled(presentation.editedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if let error = assistant.error {
                 Label(error, systemImage: "exclamationmark.circle")
-                    .font(.callout).foregroundStyle(SaytuckTheme.accent).textSelection(.enabled)
+                    .font(.callout).foregroundStyle(br0Theme.accent).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(26).frame(minWidth: 610, idealWidth: 800, minHeight: 540, idealHeight: 580)
-        .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+        .background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
         .interactiveDismissDisabled(hasDraftChanges)
         .confirmationDialog("Save changes before closing?", isPresented: $presentation.confirmCloseDraft, titleVisibility: .visible) {
             Button("Save to history") { saveReviewedDraft() }
@@ -722,18 +722,18 @@ struct AssistantView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What was said").font(.system(size: 16, weight: .medium))
             if let source = presentation.source {
-                Text(source.displayLabel).font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                Text(source.displayLabel).font(.caption).foregroundStyle(br0Theme.secondary)
                     .lineLimit(1).truncationMode(.middle).help(source.displayLabel)
                 ScrollView {
                     Text(source.displayText).font(.system(size: 14)).lineSpacing(5).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
-                Text("No source was attached to this reply.").foregroundStyle(SaytuckTheme.secondary)
+                Text("No source was attached to this reply.").foregroundStyle(br0Theme.secondary)
                 Spacer()
             }
         }.padding(16).frame(maxHeight: .infinity, alignment: .topLeading)
-            .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 12))
+            .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var reviewEditor: some View {
@@ -741,19 +741,19 @@ struct AssistantView: View {
             Text("Your draft").font(.system(size: 16, weight: .medium))
             TextEditor(text: $presentation.editedText)
                 .font(.system(size: 15)).scrollContentBackground(.hidden)
-                .padding(10).background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                .padding(10).background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("Editable draft")
         }
     }
 
     private var librarySearch: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Your saved sources").font(SaytuckTheme.heading(27))
+            Text("Your saved sources").font(br0Theme.heading(27))
             Text("Search what you chose to keep, then attach an original excerpt. Nothing is read from other folders.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
             if let source = assistant.attachedContext {
                 Text("Compare against \(source.label). Each comparison uses up to 2,800 characters from each source.")
-                    .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.callout).foregroundStyle(br0Theme.secondary)
             }
             HStack {
                 TextField("Search your knowledge", text: $presentation.libraryQuery)
@@ -789,22 +789,22 @@ struct AssistantView: View {
                     }
                     if presentation.librarySearched && presentation.libraryMatches.isEmpty {
                         Text("No matching source. Keep a useful reply from its More menu, then search again.")
-                            .foregroundStyle(SaytuckTheme.secondary)
+                            .foregroundStyle(br0Theme.secondary)
                     }
                 }
             }
             HStack {
-                Text(assistant.librarySummary).font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                Text(assistant.librarySummary).font(.caption).foregroundStyle(br0Theme.secondary)
                 Spacer()
                 Button("Close", role: .cancel) { presentation.showLibrary = false }
             }
             if let error = assistant.error {
                 Label(error, systemImage: "exclamationmark.circle")
-                    .font(.callout).foregroundStyle(SaytuckTheme.accent).textSelection(.enabled)
+                    .font(.callout).foregroundStyle(br0Theme.accent).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }.padding(24).frame(width: 570, height: 480)
-            .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+            .background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
     }
 
     private func searchSavedSources() {

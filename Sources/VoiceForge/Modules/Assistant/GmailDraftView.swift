@@ -23,9 +23,9 @@ struct GmailDraftView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Open in Gmail").font(SaytuckTheme.heading(28))
+            Text("Open in Gmail").font(br0Theme.heading(28))
             Text("Opening Gmail sends these fields to Google in your browser. Review the signed-in account and check Gmail Drafts after the compose window loads.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
                 GridRow {
                     Text("To")
@@ -42,11 +42,11 @@ struct GmailDraftView: View {
             TextEditor(text: $editor.draft.body)
                 .font(.system(size: 15)).scrollContentBackground(.hidden)
                 .padding(10).frame(minHeight: 220)
-                .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("Email body")
             if let message = validationMessage {
                 Label(message, systemImage: "exclamationmark.circle")
-                    .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.callout).foregroundStyle(br0Theme.secondary)
             }
             if let status = editor.status { Text(status).font(.callout).textSelection(.enabled) }
             HStack {
@@ -58,12 +58,12 @@ struct GmailDraftView: View {
                         ? "Email copied." : "Couldn’t copy the email. Select and copy the fields above."
                 }
                 Button("Open in Gmail") { openGmail() }
-                    .buttonStyle(SaytuckPrimaryButton())
+                    .buttonStyle(br0PrimaryButton())
                     .disabled(validationMessage != nil)
             }
         }
         .padding(26).frame(minWidth: 560, idealWidth: 680, minHeight: 500)
-        .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+        .background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
         .onChange(of: editor.draft) { _, _ in editor.status = nil }
     }
 

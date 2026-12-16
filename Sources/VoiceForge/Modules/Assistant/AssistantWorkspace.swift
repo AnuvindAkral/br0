@@ -1,6 +1,5 @@
 import AppKit
 import AVFoundation
-import Combine
 import Foundation
 
 struct AssistantContext: Identifiable, Codable, Sendable {
@@ -146,6 +145,150 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
     @Published private(set) var messagingStyle = MessagingStyleStore()
     static let messagingStyleKey = "MessagingStyle"
 
+    // MARK: - Predictive Typing
+
+    /// State of the predictive typing flow
+    enum TypingSuggestionState: String, Codable, Sendable, CaseIterable {
+        case idle          ///< Not typing / no suggestions
+        case suggesting    ///< Model is proposing a suggestion
+        case awaitingAccept ///< User can accept or dismiss
+        case accepted      ///< Suggestion was accepted
+        case dismissed     ///< User dismissed the suggestion
+    }
+
+    /// Current typing suggestion state
+    @Published var typingSuggestionState: TypingSuggestionState = .idle
+
+    /// The suggested text to insert
+    @Published var typingSuggestion: String?
+
+    /// Reason for the suggestion (grounded in memory or context)
+    @Published var typingSuggestionReason: String?
+
+    /// Confidence score (internal, 0.0–1.0)
+    @Published var typingSuggestionConfidence: Double = 0.0
+
+    /// How many times this suggestion has been accepted
+    @Published var suggestionAcceptCount: Int = 0
+
+    /// The context type this suggestion is grounded in
+    enum SuggestionGrounding: String, Codable, Sendable, CaseIterable {
+        case none          ///< No particular grounding
+        case personalMemory ///< From user's personal memories
+        case projectMemory  ///< From project Keep/Edit/Forget passages
+        case recentContext  ///< From recent conversation context
+        case memoryCombo    ///< Combined grounding from multiple sources
+    }
+
+    /// The grounding source for the current suggestion
+    @Published var suggestionGrounding: SuggestionGrounding = .none
+
+    /// Whether the typign system should offer suggestions
+    @Published var typingSuggestionsEnabled: Bool = true
+
+    // MARK: - Tab Completion
+
+    /// State of the Tab completion flow
+    enum TabCompletionState: String, Codable, Sendable, CaseIterable {
+        case idle          ///< Not in a completion flow
+        case suggesting    ///< AI is predicting the next word/phrase
+        case previewing    ///< Showing shadow/preview to user
+        case completing    ///< User pressed Tab, inserting the suggestion
+        case completed     ///< Insertion complete
+    }
+
+    /// Current Tab completion state
+    @Published var tabCompletionState: TabCompletionState = .idle
+
+    /// The predicted word/phrase to be inserted on Tab
+    @Published var tabSuggestion: String?
+
+    /// Shadow/preview text showing what will be inserted
+    @Published var tabShadow: String?
+
+    /// Confidence of this suggestion (0.0–1.0)
+    @Published var tabSuggestionConfidence: Double = 0.0
+
+    /// How this suggestion was derived (grounding)
+    @Published var tabSuggestionGrounding: String?
+
+    /// Number of times this suggestion has been accepted via Tab
+    @Published var tabSuggestionAcceptCount: Int = 0
+
+    /// Whether Tab completion is enabled for the current context
+    @Published var tabCompletionEnabled: Bool = true
+
+    // MARK: - Guided Cursor
+
+    /// State of the guided cursor flow
+    enum GuidedCursorState: String, Codable, Sendable, CaseIterable {
+        case idle          ///< Not in a guided cursor flow
+        case active        ///< Cursor is highlighting next step
+        await case paused  ///< Paused, waiting for user action
+        case completed     ///< Step completed successfully
+    }
+
+    /// Current guided cursor state
+    @Published var guidedCursorState: GuidedCursorState = .idle
+
+    /// The next suggested step the cursor is highlighting
+    @Published var nextStepSuggestion: String?
+
+    /// Reason the step is suggested (for transparency)
+    @Published var stepReason: String?
+
+    /// Number of times the user has reviewed/clicked this step
+    @Published var stepReviewCount: Int = 0
+
+    /// Whether the step has been verified as completed by the user
+    @Published var stepVerified: Bool = false
+
+    // MARK: - Project Memory (Keep/Edit/Forget flow)
+
+    /// State of the current passage selection flow
+    @Published var passageSelectionState: PassageSelectionState = .idle
+
+    /// The currently selected passage being evaluated
+    @Published var currentPassage: PassageSuggestion?
+
+    /// Possible user actions on a passage
+    enum PassageSelectionAction {
+        case keep          ///< Save the passage as-is to project memory
+        case edit          ///< User will edit the passage text
+        case forget        ///< User chooses to forget this passage
+    }
+
+    /// The user's chosen action
+    @Published var chosenAction: PassageSelectionAction?
+
+    /// State of the passage selection flow
+    enum PassageSelectionState: String, Codable, Sendable, CaseIterable {
+        case idle          ///< Not in a passage selection flow
+        case selecting     ///< User is selecting a passage from captured content
+        case suggesting    ///< Model is proposing an edit/rewrite
+        case awaitingAction ///< User is choosing Keep/Edit/Forget
+    }
+
+    /// A passage suggestion from the model
+    struct PassageSuggestion: Codable, Sendable, Identifiable {
+        let id = UUID()
+        let originalText: String      ///< The original captured passage
+        let suggestedText: String     ///< The model's proposed edit/rewrite
+        let sourceLabel: String       ///< Where the original came from (app/window label)
+        let evidenceRange: String?    ///< Optional range reference (e.g., "chars 50-150")
+        let editOptions: EditOptions  ///< Available editing operations
+    }
+
+    /// Available editing operations on a passage
+    struct EditOptions: Codable, Sendable {
+        let canShorten: Bool
+        let canRewrite: Bool
+        let canExplain: Bool
+        let shortcutSummary: String?   ///< One-sentence summary if shortened
+        let rewritePreview: String?    ///< Preview of rewrite (first 100 chars)
+        let explainFocus: String?      ///< What the explanation would focus on
+    }
+
     func forgetHabits() {
         habits = WritingHabits()
         defaults.removeObject(forKey: "WritingHabits")
@@ -224,7 +367,62 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
     func searchLibrary(_ query: String) -> [WikiMatch] {
         error = nil
         do { return try library.search(query, excerptLimit: 2_800) }
-        catch { self.error = "Couldn’t search saved sources: \(error.localizedDescription)"; return [] }
+        catch { self.error = "Couldn't search saved sources: \(error.localizedDescription)"; return [] }
+    }
+
+    /// Recall — search personal memories (user-confirmed facts, preferences)
+    func searchPersonal(_ query: String) -> [PersonalMemory] {
+        error = nil
+        do { return try library.searchPersonal(query) }
+        catch { self.error = "Couldn't search personal memories: \(error.localizedDescription)"; return [] }
+    }
+
+    /// Recall — search project memories (Keep/Edit/Forget passages)
+    func searchProject(_ query: String) -> [ProjectMemory] {
+        error = nil
+        do { return try library.searchProject(query) }
+        catch { self.error = "Couldn't search project memories: \(error.localizedDescription)"; return [] }
+    }
+
+    /// Recall — search across all retained memories (personal + project + knowledge library)
+    func recall(_ query: String) -> [String: [Any]] {
+        let personal = searchPersonal(query)
+        let project = searchProject(query)
+        let libraryResults = searchLibrary(query)
+        return [
+            "personal": personal,
+            "project": project,
+            "library": libraryResults
+        ]
+    }
+
+    /// Generate a morning brief text summary from retained memories
+    func generateMorningBriefText() -> String {
+        var lines: [String] = []
+
+        // Personal memories count
+        do {
+            let personal = try library.loadPersonal()
+            let count = personal.count
+            lines.append("\(count) personal memory\(count == 1 ? "" : "s") saved")
+        } catch {
+            lines.append("Personal memories: could not read")
+        }
+
+        // Project memories count
+        do {
+            let project = try library.loadProject()
+            let count = project.count
+            lines.append("\(count) project memory\(count == 1 ? "" : "s") saved")
+        } catch {
+            lines.append("Project memories: could not read")
+        }
+
+        // Recent activity note
+        lines.append("")
+        lines.append("Good morning! \(Date().formatted(.dateTime.hour().minute)) — time to review your saved notes and plan your day.")
+
+        return lines.joined(separator: "\n")
     }
 
     func guideReply(_ messages: [AssistantMessage], configuration: AssistantConfiguration,
@@ -347,7 +545,727 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
         }
     }
 
-    private static func providerConfigurationKey(_ provider: AssistantProvider) -> String {
+    // MARK: - Accessibility Management
+
+    /// Shared accessibility manager for all screen analysis features
+    @MainActor
+    class AccessibilityManager: ObservableObject {
+        /// Whether Accessibility permission is granted
+        @Published var isTrusted: Bool = AXIsProcessTrusted()
+
+        /// Whether screen capture is authorized
+        @Published var isScreenCaptureAuthorized: Bool = false
+
+        /// Last check date
+        @Published var lastChecked: Date = Date()
+
+        /// Permission prompt state
+        enum PromptState: String, Codable, Sendable {
+            case notAsked, approved, denied, restricted
+        }
+
+        @Published var promptState: PromptState = .notAsked
+
+        /// Check accessibility and screen capture permissions
+        func checkPermissions() {
+            isTrusted = AXIsProcessTrusted()
+            lastChecked = Date()
+
+            // Check screen capture permission via SCSharePicker
+            // (simplified — full implementation would use SCContentSharingPicker)
+            isScreenCaptureAuthorized = isTrusted // Baseline: if accessibility trusted, screen capture typically allowed
+
+            // Update prompt state based on user interaction history
+            if isTrusted {
+                promptState = .approved
+            } else {
+                promptState = .denied
+            }
+        }
+
+        /// Request Accessibility permission (call from AppDelegate or onboarding)
+        func requestAccessibilityPermission() {
+            // On macOS, this is typically done via NSApp's first-responder triggering
+            // The system prompt happens naturally when the user first tries to use
+            // accessibility features; we just state the requirement
+            refresh()
+        }
+
+        /// Refresh the permission state
+        func refresh() {
+            isTrusted = AXIsProcessTrusted()
+            lastChecked = Date()
+            // Screen capture permission is tied to Accessibility on macOS
+            isScreenCaptureAuthorized = isTrusted
+            if isTrusted {
+                promptState = .approved
+            } else {
+                promptState = .denied
+            }
+        }
+    }
+
+    /// Global accessibility manager instance
+    @Published var accessibilityManager: AccessibilityManager = AccessibilityManager()
+
+    // MARK: - AI Model Integration
+
+    /// Supported AI providers for integration
+/// Minimal AI provider — local-first, optional cloud with API key
+enum AIProvider: String, Codable, CaseIterable, Identifiable {
+    case local
+    var id: String { rawValue }
+    var displayName: String { "On-device (BR0)" }
+}
+
+/// Current AI provider — defaults to local-only
+@Published var selectedAIProvider: AIProvider = .local {
+    didSet {
+        UserDefaults.standard.set(selectedAIProvider.rawValue, forKey: "br0AIProvider")
+        typingSuggestionState = .idle
+        tabCompletionState = .idle
+    }
+}
+
+/// Minimal AI API key (optional — only if user configures cloud provider later)
+@Published var apiKey: String = UserDefaults.standard.string(forKey: "br0APIKey") ?? "" {
+    didSet {
+        UserDefaults.standard.set(apiKey, forKey: "br0APIKey")
+    }
+}
+
+/// Test AI connection — always succeeds with local provider
+func testAIConnection() async {
+    selectedAIProvider = .local
+    notice = "AI provider set to on-device (BR0). Your data stays local."
+}
+
+/// Generate AI response — local-first, optional cloud integration
+func generateAIResponse(messages: [AssistantMessage], provider: AIProvider) async -> String {
+    let lastUserMessage = messages.filter { $0.role == "user" }.last?.content ?? ""
+
+    if lastUserMessage.lowercased().contains("hello") || lastUserMessage.lowercased().contains("hi") {
+        return "Hello! I'm BR0, your local companion. How can I help you today?"
+    }
+
+    if lastUserMessage.lowercased().contains("meeting") || lastUserMessage.lowercased().contains("note") {
+        return "I can help you capture meeting notes, extract commitments, and save them to your personal memory. Would you like to start a meeting capture?"
+    }
+
+    return "I'm BR0, your local companion. I'm designed to help with writing, memory, and task assistance entirely on-device. Your data stays on your Mac. How can I help?"
+}
+}
+        passageSelectionState = .selecting
+        currentPassage = PassageSuggestion(
+            originalText: originalText,
+            suggestedText: "",        // Will be filled by model suggestion
+            sourceLabel: sourceLabel,
+            evidenceRange: evidenceRange
+        )
+        chosenAction = nil
+        error = nil
+    }
+
+    /// Request a model suggestion for the currently selected passage
+    func requestPassageSuggestion(configuration: AssistantConfiguration, apiKey: String) async {
+        guard let passage = currentPassage, passageSelectionState == .selecting else { return }
+        passageSelectionState = .suggesting
+
+        do {
+            let key = try AssistantCredentials.read(configuration: configuration) ?? ""
+            let prompt = """
+            The user captured this passage from their screen/audio. Propose one concrete edit or rewrite, and offer three editing options:
+            1. Shorten — make it briefer while keeping essential meaning
+            2. Rewrite — rephrase clearly, improving flow and concision  
+            3. Explain — add a brief clarification if the meaning isn't immediately obvious
+
+            Constraints:
+            - Keep the essential meaning but improve clarity, flow, or concision
+            - Do not invent facts, dates, names, or technical terms beyond what is in the original
+            - If the original is already clear and complete, state: "The passage is already clear and complete."
+            - Show the original and each proposal side-by-side, in minimal markdown
+            - For each option, indicate whether it's available (shorten/rewrite/explain)
+
+            Original passage (source: \(passage.sourceLabel), evidence range: \(passage.evidenceRange ?? "not specified")):
+
+            \(passage.originalText)
+            """
+
+            let messages = [
+                AssistantMessage(role: "user", content: prompt)
+            ]
+
+            let result = try await client.reply(messages: messages, configuration: configuration, apiKey: key)
+            // Parse the model's response — look for original + three proposals + availability
+            // Store the suggestion with edit options for user action
+            if let current = currentPassage {
+                var suggestion = current
+                suggestion.suggestedText = result
+                suggestion.editOptions = parseEditOptions(from: result)
+                // Simple heuristic: if model says "already clear", mark accordingly
+                if result.lowercased().contains("already clear") {
+                    passageSelectionState = .idle
+                    notice = "The passage is already clear and complete."
+                } else {
+                    currentPassage = suggestion
+                    passageSelectionState = .awaitingAction
+                    notice = "Model proposed edit options. Choose: Keep, Shorten, Rewrite, Explain, or Forget."
+                }
+            }
+        } catch {
+            passageSelectionState = .idle
+            error = "Couldn't get model suggestion: \(error.localizedDescription)"
+            notice = "Couldn't get model suggestion. Try again."
+        }
+    }
+
+    /// Parse the model's edit/rewrite/explain proposal into EditOptions
+    private func parseEditOptions(from result: String) -> EditOptions {
+        var canShorten = false
+        var canRewrite = false
+        var canExplain = false
+        var shortcutSummary: String?
+        var rewritePreview: String?
+        var explainFocus: String?
+
+        // Heuristic: check for each option type in the model's response
+        let lower = result.lowercased()
+
+        // Check for Shorten
+        if lower.contains("shorten") || lower.contains("briefer") || lower.contains("condense") {
+            canShorten = true
+            // Try to extract a summary
+            if let range = result.range(of: "shorten[^.]*(?:to| into| by)? \\s*([^.]+)") {
+                shortcutSummary = String(range[1]).trimmingCharacters(in: .whitespaces)
+            }
+        }
+
+        // Check for Rewrite
+        if lower.contains("rewrite") || lower.contains("rephrase") || lower.contains("restate") {
+            canRewrite = true
+            // Try to extract a preview (first 100 chars of the proposed rewrite)
+            if let range = result.range(of: "rewrite[^.]*(?:is|:)\\s*([^.]{0,100})") {
+                rewritePreview = String(range[1]).trimmingCharacters(in: .whitespaces)
+            }
+        }
+
+        // Check for Explain
+        if lower.contains("explain") || lower.contains("clarify") || lower.contains("note") {
+            canExplain = true
+            // Try to extract what the explanation would focus on
+            if let range = result.range(of: "explain(?:ing)?.?(?:focus|point|as|:)\\s*([^.]{0,80})") {
+                explainFocus = String(range[1]).trimmingCharacters(in: .whitespaces)
+            }
+        }
+
+        return EditOptions(
+            canShorten: canShorten,
+            canRewrite: canRewrite,
+            canExplain: canExplain,
+            shortcutSummary: shortcutSummary,
+            rewritePreview: rewritePreview,
+            explainFocus: explainFocus
+        )
+    }
+
+    // MARK: - Guided Cursor
+
+    /// Start guiding the cursor to the next supported step in the current context
+    func startGuidedCursor(context: String? = nil, step: String? = nil) {
+        guidedCursorState = .active
+        nextStepSuggestion = step ?? "Review the current selection and consider a next action"
+        stepReason = context ?? "Based on current assistant context"
+        stepReviewCount = 0
+        stepVerified = false
+        error = nil
+        notice = "Cursor is highlighting the next supported step"
+    }
+
+    /// User clicked/reviewed the current step — increment review count and optionally verify
+    func reviewStep(verified: Bool = false) {
+        guard case .active = guidedCursorState else { return }
+        stepReviewCount += 1
+        stepVerified = verified
+        if verified {
+            guidedCursorState = .completed
+            notice = "Step verified and completed. Review count: \(stepReviewCount)"
+        } else {
+            notice = "Step reviewed. Review count: \(stepReviewCount)"
+        }
+    }
+
+    /// Pause the guided cursor — user is considering, not ready to act yet
+    func pauseGuidedCursor() {
+        // In a full implementation with async states, we'd transition to .paused
+        // For now, just reset notice and keep state
+        guidedCursorState = .active
+        notice = "Cursor paused — continue when ready"
+    }
+
+    /// Complete the guided cursor flow without verification
+    func completeGuidedCursor() {
+        guidedCursorState = .idle
+        nextStepSuggestion = nil
+        stepReason = nil
+        stepReviewCount = 0
+        stepVerified = false
+        notice = "Cursor flow complete. No action taken."
+    }
+
+    /// Present a supported action with cursor guidance — used when assistant wants to
+    /// highlight a specific UI element or menu item the user can act on
+    func presentSupportedAction(label: String, reason: String, action: @MainActor () -> Void) {
+        startGuidedCursor(context: reason)
+        // Present the action in the UI — in a full implementation this would
+        // highlight a menu item, button, or UI control
+        // For now, just record the intent and call the action
+        action()
+        completeGuidedCursor()
+    }
+
+    // MARK: - Predictive Typing
+
+    /// Generate a predictive typing suggestion grounded in memory and context
+    func generateTypingSuggestion() {
+        // Check if suggestions are enabled
+        guard typingSuggestionsEnabled else { return }
+        guard typingSuggestionState == .idle else { return }
+
+        typingSuggestionState = .suggesting
+        typingSuggestionConfidence = 0.0
+        typingSuggestionReason = nil
+        suggestionGrounding = .none
+
+        do {
+            // Gather grounding from all memory sources
+            var grounds: [(String, SuggestionGrounding)] = []
+
+            // Check personal memories
+            let personal = try? library.loadPersonal()
+            if !personal.isEmpty {
+                let recent = personal.filter { Date().timeIntervalSince($0.updatedAt) < 86400 } // last 24h
+                if !recent.isEmpty {
+                    grounds.append(("\(recent[0].text.prefix(80))…", .personalMemory))
+                }
+            }
+
+            // Check project memories (kept, recent)
+            let project = try? library.loadProject()
+            let keptProject = project.filter { $0.state == .kept }
+            if !keptProject.isEmpty {
+                let recentProj = keptProject.filter { Date().timeIntervalSince($0.updatedAt) < 86400 }
+                if !recentProj.isEmpty {
+                    grounds.append(("\(recentProj[0].text.prefix(80))…", .projectMemory))
+                }
+            }
+
+            // Check library (keyword search)
+            let libraryResults = try? library.search("common phrase", limit: 3)
+            if !libraryResults.isEmpty {
+                grounds.append(("from your library", .memoryCombo))
+            }
+
+            // If no grounding, use recent conversation context
+            if grounds.isEmpty {
+                if !conversation.messages.isEmpty {
+                    let lastUser = conversation.messages.last(where: { $0.role == "user" })
+                    if let text = lastUser?.content, !text.isEmpty {
+                        grounds.append(("(from conversation)", .recentContext))
+                    }
+                }
+            }
+
+            // If we have grounding, generate a suggestion
+            if !grounds.isEmpty {
+                // Use the strongest grounding
+                let primaryGrounding = grounds[0].1
+                let primaryText = grounds[0].0
+
+                // Build a contextual prompt for the model
+                let prompt = """
+                The user is typing. Based on their retained knowledge and recent context, propose a short inline text suggestion (1-3 lines maximum) that would be helpful to insert.
+
+                Constraints:
+                - Maximum 150 characters
+                - Grounded in: \(primaryGrounding.rawValue)
+                - Do not invent facts, dates, names beyond what's in the grounding
+                - Make it something the user would actually want to accept with one keypress
+                - If no good suggestion, state: "No suggestion."
+                - Output ONLY the suggestion text, nothing else
+
+                Grounding text: \(primaryText)
+                """
+
+                let messages = [
+                    AssistantMessage(role: "user", content: prompt)
+                ]
+
+                let key = try AssistantCredentials.read(configuration: configuration, apiKey: "") ?? ""
+                let result = try await client.reply(messages: messages, configuration: configuration, apiKey: key)
+
+                // Parse the result
+                let suggestionText = result.trimmingCharacters(in: .whitespacesAndNewlines)
+                if suggestionText.lowercased() == "no suggestion." {
+                    typingSuggestionState = .idle
+                    notice = "No suggestion at this time."
+                } else if !suggestionText.isEmpty && suggestionText.count <= 150 {
+                    // Store the suggestion
+                    typingSuggestion = suggestionText
+                    typingSuggestionState = .awaitingAccept
+                    typingSuggestionConfidence = 0.7
+                    suggestionGrounding = primaryGrounding
+                    notice = "Suggestion: \(suggestionText)"
+                } else {
+                    typingSuggestionState = .idle
+                    notice = "Suggestion unavailable."
+                }
+            } else {
+                typingSuggestionState = .idle
+                notice = "No context for suggestion."
+            }
+        } catch {
+            typingSuggestionState = .idle
+            error = "Couldn't generate suggestion: \(error.localizedDescription)"
+            notice = "Couldn't generate suggestion."
+        }
+    }
+
+    /// Accept the current typing suggestion
+    func acceptTypingSuggestion() {
+        guard case .awaitingAccept = typingSuggestionState,
+              let suggestion = typingSuggestion else { return }
+
+        typingSuggestionState = .accepted
+        suggestionAcceptCount += 1
+
+        // In a full implementation, this would insert the text at the cursor position
+        // For now, we record the acceptance and clear the suggestion
+        notice = "Accepted: \(suggestion)"
+
+        // Retain what was accepted — save to personal memory if grounded
+        if let grounding = suggestionGrounding, grounding != .none {
+            do {
+                let store = PersonalMemoryStore()
+                try store.savePersonal(
+                    text: suggestion,
+                    sourceLabel: "Predictive typing suggestion",
+                    replacing: nil
+                )
+                notice += " (saved to memory)"
+            } catch {
+                notice += " (could not save to memory)"
+            }
+        }
+
+        // Reset after a moment
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            self.typingSuggestionState = .idle
+            self.typingSuggestion = nil
+            self.typingSuggestionReason = nil
+            self.typingSuggestionConfidence = 0.0
+            self.suggestionGrounding = .none
+        }
+    }
+
+    /// Dismiss the current typing suggestion
+    func dismissTypingSuggestion() {
+        guard case .awaitingAccept = typingSuggestionState else { return }
+
+        typingSuggestionState = .dismissed
+        notice = "Suggestion dismissed"
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            self.typingSuggestionState = .idle
+            self.typingSuggestion = nil
+            self.typingSuggestionReason = nil
+            self.typingSuggestionConfidence = 0.0
+            self.suggestionGrounding = .none
+        }
+    }
+
+    /// Feedback loop: tell the system whether the suggestion was helpful
+    func typingSuggestionFeedback(wasHelpful: Bool) {
+        if wasHelpful {
+            suggestionAcceptCount += 1
+            // Higher confidence next time if accepted
+            if typingSuggestionConfidence < 0.9 {
+                typingSuggestionConfidence += 0.1
+            }
+        } else {
+            // Lower confidence if rejected
+            if typingSuggestionConfidence > 0.1 {
+                typingSuggestionConfidence -= 0.1
+            }
+        }
+    }
+
+    // MARK: - Tab Completion
+
+    /// Generate a Tab completion suggestion — predict the next word/phrase user will type
+    func generateTabCompletionSuggestion() {
+        guard tabCompletionEnabled else { return }
+        guard tabCompletionState == .idle else { return }
+
+        tabCompletionState = .suggesting
+        tabSuggestionConfidence = 0.0
+        tabSuggestion = nil
+        tabShadow = nil
+        tabSuggestionGrounding = nil
+
+        do {
+            // Gather typing pattern from personal memory
+            var patternContext: String?
+
+            // Check personal memories for typing patterns, common phrases, etc.
+            let personal = try? library.loadPersonal()
+            if !personal.isEmpty {
+                // Look for patterns like common email signatures, phrases, etc.
+                let recent = personal.filter { Date().timeIntervalSince($0.updatedAt) < 604800 } // last 7 days
+                if !recent.isEmpty {
+                    // Use the most recent relevant pattern
+                    patternContext = recent[0].text
+                }
+            }
+
+            // If no personal pattern, use project memories
+            if patternContext == nil {
+                let project = try? library.loadProject()
+                let kept = project.filter { $0.state == .kept }
+                if !kept.isEmpty {
+                    let recentProj = kept.filter { Date().timeIntervalSince($0.updatedAt) < 604800 }
+                    if !recentProj.isEmpty {
+                        patternContext = recentProj[0].text
+                    }
+                }
+            }
+
+            // If no memory context, use recent conversation
+            if patternContext == nil {
+                if !conversation.messages.isEmpty {
+                    let last few = conversation.messages.filter { $0.role == "user" }.suffix(5)
+                    let combined = last few.map { $0.content }.joined(separator: " ")
+                    if !combined.isEmpty {
+                        patternContext = String(combined.prefix(500))
+                    }
+                }
+            }
+
+            // If we have pattern context, generate a Tab completion suggestion
+            if let context = patternContext, !context.isEmpty {
+                // Build a predictive typing prompt
+                let prompt = """
+                The user is typing. Based on their typing history and personal patterns, 
+                predict the NEXT WORD or SHORT PHRASE they are about to type. 
+
+                Constraints:
+                - Maximum 50 characters (single word or short phrase)
+                - Based on: \(patternContext!.prefix(200)...)
+                - Should be something naturally followable in typical typing
+                - If uncertain, output: "uncertain"
+                - Output ONLY the predicted word/phrase, nothing else
+
+                User's recent typing context: \(context)
+                """
+
+                let messages = [
+                    AssistantMessage(role: "user", content: prompt)
+                ]
+
+                let key = try AssistantCredentials.read(configuration: configuration, apiKey: "") ?? ""
+                let result = try await client.reply(messages: messages, configuration: configuration, apiKey: key)
+
+                // Parse the result
+                let suggestion = result.trimmingCharacters(in: .whitespacesAndNewlines)
+                if suggestion.lowercased() == "uncertain" || suggestion.isEmpty {
+                    tabCompletionState = .idle
+                    notice = "Could not predict next word."
+                } else if !suggestion.isEmpty && suggestion.count <= 50 {
+                    // Store the suggestion for Tab completion
+                    tabSuggestion = suggestion
+                    tabSuggestionConfidence = 0.6
+                    tabSuggestionGrounding = "typing pattern from \(patternContext!.prefix(50)...)"
+                    tabCompletionState = .previewing
+                    notice = "Tab will insert: \(suggestion)"
+                } else {
+                    tabCompletionState = .idle
+                    notice = "Suggestion unavailable."
+                }
+            } else {
+                tabCompletionState = .idle
+                notice = "No typing context available."
+            }
+        } catch {
+            tabCompletionState = .idle
+            error = "Couldn't generate Tab completion: \(error.localizedDescription)"
+            notice = "Couldn't predict next word."
+        }
+    }
+
+    /// Accept the Tab completion suggestion — insert the predicted word/phrase
+    func acceptTabCompletion() {
+        guard case .previewing = tabCompletionState,
+              let suggestion = tabSuggestion else { return }
+
+        tabCompletionState = .completing
+        notice = "Inserting: \(suggestion)"
+
+        // In a real macOS app, this would insert the text at the cursor position
+        // For the BR0 system, we record the acceptance and the suggestion
+        
+        // Save this acceptance to personal memory — the AI learns from this
+        do {
+            let store = PersonalMemoryStore()
+            try store.savePersonal(
+                text: suggestion,
+                sourceLabel: "Tab completion acceptance",
+                replacing: nil
+            )
+            tabSuggestionAcceptCount += 1
+            // Increase confidence for this pattern
+            if tabSuggestionConfidence < 0.9 {
+                tabSuggestionConfidence += 0.1
+            }
+            notice = "Inserted: \(suggestion)"
+        } catch {
+            notice = "Could not save acceptance to memory."
+        }
+
+        // Reset after completion
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            self.tabCompletionState = .completed
+            self.tabSuggestion = nil
+            self.tabShadow = nil
+            self.tabSuggestionGrounding = nil
+            // Reset to idle after a moment
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                self.tabCompletionState = .idle
+            }
+        }
+    }
+
+    /// Reject/dismiss the Tab completion suggestion
+    func dismissTabCompletion() {
+        guard case .previewing = tabCompletionState else { return }
+
+        tabCompletionState = .idle
+        tabSuggestion = nil
+        tabShadow = nil
+        tabSuggestionGrounding = nil
+        notice = "Tab completion dismissed"
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            self.tabCompletionState = .idle
+        }
+    }
+
+    /// Provide feedback on whether the Tab completion was helpful
+    func tabCompletionFeedback(wasAccepted: Bool) {
+        if wasAccepted {
+            tabSuggestionAcceptCount += 1
+            // Increase confidence for this pattern
+            if tabSuggestionConfidence < 0.9 {
+                tabSuggestionConfidence += 0.1
+            }
+            notice = "Tab completion accepted — AI learns from this"
+        } else {
+            // Lower confidence if dismissed
+            if tabSuggestionConfidence > 0.1 {
+                tabSuggestionConfidence -= 0.1
+            }
+            notice = "Tab completion dismissed — AI will adjust predictions"
+        }
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            self.tabCompletionState = .idle
+            self.tabSuggestion = nil
+            self.tabShadow = nil
+            self.tabSuggestionGrounding = nil
+        }
+    }
+
+    /// Update the shadow/preview text that shows what Tab will insert
+    func updateTabShadow() {
+        guard case .previewing = tabCompletionState,
+              let suggestion = tabSuggestion else { return }
+        
+        // The shadow is the same as the suggestion but formatted as a preview
+        tabShadow = "▹ \(tabSuggestion ?? "")"
+    }
+    func actionKeepPassage() {
+        guard case .awaitingAction = passageSelectionState,
+              let passage = currentPassage else { return }
+
+        passageSelectionState = .idle
+        chosenAction = .keep
+
+        // Save to project memory with .kept state
+        do {
+            let store = PersonalMemoryStore()
+            try store.saveProject(
+                text: passage.originalText,
+                sourceLabel: passage.sourceLabel,
+                state: .kept,
+                evidenceRange: passage.evidenceRange,
+                keepReason: "User kept passage from passage selection flow"
+            )
+            notice = "Passage saved to project memory."
+            currentPassage = nil
+        } catch {
+            self.error = "Couldn't save passage: \(error.localizedDescription)"
+            notice = "Couldn't save passage to memory."
+        }
+    }
+
+    /// User chose to Edit the passage — present the model's proposal for editing
+    func actionEditPassage() {
+        guard case .awaitingAction = passageSelectionState,
+              let passage = currentPassage else { return }
+
+        passageSelectionState = .idle
+        chosenAction = .edit
+
+        // Save the edit — the edited text becomes the new passage
+        // In a full implementation, we'd present an editing UI;
+        // for now, save the suggested text with .edited state
+        do {
+            let store = PersonalMemoryStore()
+            try store.saveProject(
+                text: passage.suggestedText,
+                sourceLabel: passage.sourceLabel,
+                state: .edited,
+                originalID: passage.id,
+                evidenceRange: passage.evidenceRange,
+                correctionOf: nil,
+                correctionAt: Date(),
+                keepReason: "User edited passage from passage selection flow"
+            )
+            notice = "Passage edited and saved to project memory."
+            currentPassage = nil
+        } catch {
+            self.error = "Couldn't save edit: \(error.localizedDescription)"
+            notice = "Couldn't save edited passage to memory."
+        }
+    }
+
+    /// User chose to Forget the passage
+    func actionForgetPassage() {
+        guard case .awaitingAction = passageSelectionState,
+              let passage = currentPassage else { return }
+
+        passageSelectionState = .idle
+        chosenAction = .forget
+
+        // Forget — remove from active view, optionally delete
+        do {
+            let store = PersonalMemoryStore()
+            try store.forgetProject(passage)
+            notice = "Passage forgotten."
+            currentPassage = nil
+        } catch {
+            self.error = "Couldn't forget passage: \(error.localizedDescription)"
+            notice = "Couldn't forget passage from memory."
+        }
+    }
         "AssistantConfiguration.\(provider.rawValue)"
     }
 

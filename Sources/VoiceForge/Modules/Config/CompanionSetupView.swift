@@ -7,12 +7,12 @@ struct CompanionSetupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
-                Text("Voice and call setup").font(SaytuckTheme.heading(25))
+                Text("Voice and call setup").font(br0Theme.heading(25))
                 Spacer()
                 Button("Done") { dismiss() }
             }
             Text("For calls, allow Microphone and Screen & System Audio. Choose Record after everyone agrees. Only sound routed through this Mac can be captured.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     Toggle("Keep br0 at the notch", isOn: $state.showIdleNotch)
@@ -29,19 +29,21 @@ struct CompanionSetupView: View {
                     }
                     if !state.screenCaptureAuthorized {
                         Text("If an older br0 entry is already on under Screen Recording, remove only that entry, add this exact copy (path below), then click Check again. macOS grants access per copy, so a stale entry can look enabled while this copy still fails.")
-                            .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.callout).foregroundStyle(br0Theme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     setupRow("Calendar", symbol: "calendar", detail: "Show your day and meeting links. Recording still needs your approval for each meeting.") {
                         if state.notchCalendarEnabled && state.notchCalendarAuthorized { ready }
                         else { Button("Connect") { state.connectNotchCalendar() } }
                     }
+                    Toggle("Dynamic calendar during meetings", isOn: $state.dynamicCalendarVisibleDuringMeetings)
+                        .help("Show BR0 interface during meetings — transcript, commitments, suggestions")
                     Toggle("Voice shortcuts", isOn: $state.voiceShortcutsEnabled)
                         .disabled(state.captureBusy)
                     Text(state.voiceShortcutsEnabled
                          ? "Hold Right Control to dictate. Choose Command gestures in Settings."
                          : "Use the voice button without listening for keyboard shortcuts in other apps.")
-                        .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.callout).foregroundStyle(br0Theme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     setupRow("Accessibility", symbol: "cursorarrow", detail: "For optional voice shortcuts, typing and reviewed navigation. Look for \(state.controlPaneName) in Privacy & Security.") {
                         if state.accessibilityAuthorized { ready }
@@ -55,7 +57,7 @@ struct CompanionSetupView: View {
                         Text("Running copy · br0 \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                         if let checked = state.desktopAccessCheckedAt {
                             Text("Permissions checked \(checked.formatted(date: .omitted, time: .standard)) · stale entries for older copies do not count for this copy.")
-                                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                                .font(.caption).foregroundStyle(br0Theme.secondary)
                         }
                         Text(Bundle.main.bundleURL.path).textSelection(.enabled).font(.caption)
                             .fixedSize(horizontal: false, vertical: true)
@@ -66,12 +68,12 @@ struct CompanionSetupView: View {
                     }
                 }.padding(.vertical, 4)
             }.frame(maxHeight: 396)
-            Text(state.status).font(.caption).foregroundStyle(SaytuckTheme.secondary)
+            Text(state.status).font(.caption).foregroundStyle(br0Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             Button("Check again") { state.refreshPermissions() }.buttonStyle(.link)
         }
         .padding(24).frame(width: 440)
-        .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+        .background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
         .onAppear { state.refreshPermissions() }
         .task {
             while !Task.isCancelled {
@@ -82,17 +84,17 @@ struct CompanionSetupView: View {
     }
 
     private var ready: some View {
-        Label("Ready", systemImage: "checkmark.circle").foregroundStyle(SaytuckTheme.secondary).font(.callout)
+        Label("Ready", systemImage: "checkmark.circle").foregroundStyle(br0Theme.secondary).font(.callout)
     }
 
     private func setupRow<Control: View>(_ title: String, symbol: String, detail: String,
                                         @ViewBuilder control: () -> Control) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol).font(.system(size: 19)).frame(width: 24)
-                .foregroundStyle(SaytuckTheme.companionSignal).accessibilityHidden(true)
+                .foregroundStyle(br0Theme.companionSignal).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.system(size: 15, weight: .medium))
-                Text(detail).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                Text(detail).font(.callout).foregroundStyle(br0Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)

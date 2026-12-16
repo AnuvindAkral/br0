@@ -32,7 +32,7 @@ struct ProviderReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Ask another AI").font(SaytuckTheme.heading(26))
+                Text("Ask another AI").font(br0Theme.heading(26))
                 Spacer()
                 Button(form.active == nil ? "Close" : "Stop") {
                     if form.active != nil { stop() } else { dismiss() }
@@ -68,11 +68,11 @@ struct ProviderReviewView: View {
                     Text("Text to send").font(.system(size: 14, weight: .medium))
                     Text(reviewedText)
                         .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                        .padding(12).background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .padding(12).background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 }.textFieldStyle(.roundedBorder).disabled(form.active != nil)
             }
             Text("This request uses the provider’s API credits. Only the reviewed text goes with your key and model settings. Check the provider’s data policy before sharing.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(br0Theme.secondary).fixedSize(horizontal: false, vertical: true)
             if !form.status.isEmpty { Text(form.status).textSelection(.enabled).font(.callout) }
             if !form.unsaved.isEmpty {
                 ScrollView { Text(form.unsaved).textSelection(.enabled) }.frame(maxHeight: 100)
@@ -93,11 +93,11 @@ struct ProviderReviewView: View {
                 Button("Review request…") {
                     do { let request = try snapshot(); _ = try request.makeRequest(key: form.key); form.pending = request }
                     catch { form.status = error.localizedDescription }
-                }.buttonStyle(SaytuckPrimaryButton()).disabled(form.active != nil || !form.unsaved.isEmpty)
+                }.buttonStyle(br0PrimaryButton()).disabled(form.active != nil || !form.unsaved.isEmpty)
             }
         }
         .padding(24).frame(width: 524, height: 570)
-        .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+        .background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
         .onAppear { form.model = UserDefaults.standard.string(forKey: modelKey) ?? "" }
         .onChange(of: form.provider) { _, _ in
             form.key = ""

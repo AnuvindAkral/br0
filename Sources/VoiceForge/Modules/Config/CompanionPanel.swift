@@ -109,7 +109,7 @@ private struct CompanionPanelContent: View {
                 Label("Talk", systemImage: "mic").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .tint(SaytuckTheme.accent)
+            .tint(br0Theme.accent)
             .help("Open a voice question")
 
             Button {
@@ -131,6 +131,6 @@ private struct CompanionPanelContent: View {
         .font(.system(size: 13, weight: .medium))
         .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)
-        .background(SaytuckTheme.canvas)
+        .background(br0Theme.canvas)
     }
 }

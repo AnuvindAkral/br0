@@ -8,7 +8,7 @@ struct MorningBriefView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(summary.date, format: .dateTime.weekday(.wide).month(.abbreviated).day())
-                .font(SaytuckTheme.heading(23))
+                .font(br0Theme.heading(23))
                 .padding(.horizontal, 20)
                 .padding(.top, 18)
                 .padding(.bottom, 14)
@@ -32,14 +32,14 @@ struct MorningBriefView: View {
                     .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 8)
                 Button("Show in br0", action: onOpen)
-                    .buttonStyle(SaytuckPrimaryButton())
+                    .buttonStyle(br0PrimaryButton())
             }
             .padding(16)
-            .background(SaytuckTheme.surface)
+            .background(br0Theme.surface)
         }
-        .background(SaytuckTheme.canvas)
-        .foregroundStyle(SaytuckTheme.ink)
-        .tint(SaytuckTheme.accent)
+        .background(br0Theme.canvas)
+        .foregroundStyle(br0Theme.ink)
+        .tint(br0Theme.accent)
     }
 
     private var calendar: some View {
@@ -60,7 +60,7 @@ struct MorningBriefView: View {
                             }
                         }
                             .font(.system(size: 12, weight: .medium).monospacedDigit())
-                            .foregroundStyle(SaytuckTheme.secondary)
+                            .foregroundStyle(br0Theme.secondary)
                             .frame(width: 68, alignment: .leading)
                         Text(event.title).font(.system(size: 14)).lineLimit(2)
                     }
@@ -85,7 +85,7 @@ struct MorningBriefView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(reminder.due, style: .time)
                             .font(.system(size: 12, weight: .medium).monospacedDigit())
-                            .foregroundStyle(SaytuckTheme.secondary)
+                            .foregroundStyle(br0Theme.secondary)
                             .frame(width: 68, alignment: .leading)
                         Text(reminder.title).font(.system(size: 14)).lineLimit(2)
                     }
@@ -111,14 +111,14 @@ struct MorningBriefView: View {
                         Text(followUp.task).font(.system(size: 14)).lineLimit(2)
                         Text(followUp.status == .needsReview ? "Needs review" : "Tracked")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(followUp.status == .needsReview ? SaytuckTheme.accent : SaytuckTheme.secondary)
+                            .foregroundStyle(followUp.status == .needsReview ? br0Theme.accent : br0Theme.secondary)
                         if !followUp.sourceLabel.isEmpty {
                             Text(followUp.sourceLabel).font(.caption).lineLimit(1)
-                                .foregroundStyle(SaytuckTheme.secondary)
+                                .foregroundStyle(br0Theme.secondary)
                         }
                         if let deadline = followUp.deadline, !deadline.isEmpty {
                             Text("Date mentioned · \(deadline)").font(.caption).lineLimit(1)
-                                .foregroundStyle(SaytuckTheme.secondary)
+                                .foregroundStyle(br0Theme.secondary)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -141,7 +141,7 @@ struct MorningBriefView: View {
                         Text(project.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
                         Text(project.nextAction).font(.system(size: 14)).lineLimit(2)
                         Text("Saved \(project.updatedAt.formatted(date: .abbreviated, time: .omitted))")
-                            .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.caption).foregroundStyle(br0Theme.secondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -155,13 +155,13 @@ struct MorningBriefView: View {
     }
 
     private func sourceMessage(_ message: String) -> some View {
-        Text(message).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+        Text(message).font(.callout).foregroundStyle(br0Theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private func remaining(_ count: Int) -> some View {
         if count > 3 {
-            Text("\(count - 3) more in br0").font(.caption).foregroundStyle(SaytuckTheme.secondary)
+            Text("\(count - 3) more in br0").font(.caption).foregroundStyle(br0Theme.secondary)
         }
     }
 }

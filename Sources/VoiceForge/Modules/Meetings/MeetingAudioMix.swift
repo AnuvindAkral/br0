@@ -46,7 +46,7 @@ enum MeetingAudioMix {
         }
 
         let staging = outputURL.deletingLastPathComponent()
-            .appendingPathComponent(".saytuck-mix-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("\.br0-mix-\(UUID().uuidString)", isDirectory: true)
         try files.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? files.removeItem(at: staging) }
         let stagedOutput = staging.appendingPathComponent("meeting.wav")

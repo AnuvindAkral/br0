@@ -343,7 +343,7 @@ struct NotchReaderView: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Reader script").font(SaytuckTheme.heading(20))
+            Text("Reader script").font(br0Theme.heading(20))
             TextEditor(text: $editing.script).font(.system(size: 15)).frame(width: 390, height: 180)
                 .accessibilityLabel("Script text")
             HStack {

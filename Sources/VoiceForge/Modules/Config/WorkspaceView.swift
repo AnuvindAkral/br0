@@ -2,7 +2,7 @@ import AppKit
 import Speech
 import SwiftUI
 
-struct SaytuckMenu: View {
+struct br0Menu: View {
     @ObservedObject var state: AppState
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
@@ -66,7 +66,7 @@ struct SaytuckMenu: View {
     }
 }
 
-struct SaytuckMainWindow: View {
+struct br0MainWindow: View {
     @ObservedObject var state: AppState
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openWindow) private var openWindow
@@ -108,7 +108,7 @@ struct SaytuckMainWindow: View {
                 CompactControlView(state: state)
                     .frame(minWidth: 380, idealWidth: 460, maxWidth: 600,
                            minHeight: 420, idealHeight: 510, maxHeight: 620)
-                    .background(SaytuckTheme.companionCanvas)
+                    .background(br0Theme.companionCanvas)
             } else {
                 workspace.frame(minWidth: 660, minHeight: 480)
             }
@@ -146,12 +146,12 @@ struct SaytuckMainWindow: View {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable().interpolation(.high).frame(width: 24, height: 24)
                         .accessibilityHidden(true)
-                    Text("br0").font(SaytuckTheme.heading(27))
+                    Text("br0").font(br0Theme.heading(27))
                 }
                     .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 24)
                 Button { state.openRecall() } label: {
                     Label("Find saved work", systemImage: "magnifyingglass")
-                        .font(SaytuckTheme.choice(selected: true)).padding(.horizontal, 12)
+                        .font(br0Theme.choice(selected: true)).padding(.horizontal, 12)
                         .frame(minHeight: 32)
                 }.buttonStyle(.plain).keyboardShortcut("k", modifiers: .command)
                 ForEach([Section.today, .assistant, .meetings, .followUps, .dictionary, .dictation, .library]) { item in
@@ -162,11 +162,11 @@ struct SaytuckMainWindow: View {
                             Label(item.rawValue, systemImage: item.icon)
                             Spacer(minLength: 0)
                         }
-                            .font(SaytuckTheme.choice(selected: navigation.section == item))
+                            .font(br0Theme.choice(selected: navigation.section == item))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12).padding(.vertical, 11)
-                            .foregroundStyle(navigation.section == item ? SaytuckTheme.accent : SaytuckTheme.ink)
-                            .background(navigation.section == item ? SaytuckTheme.accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: SaytuckTheme.radiusControl))
+                            .foregroundStyle(navigation.section == item ? br0Theme.accent : br0Theme.ink)
+                            .background(navigation.section == item ? br0Theme.accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: br0Theme.radiusControl))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(navigation.section == item ? .isSelected : [])
@@ -179,22 +179,22 @@ struct SaytuckMainWindow: View {
                     Button("History") { navigation.section = .library }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
-                        .font(SaytuckTheme.choice())
-                        .foregroundStyle(SaytuckTheme.ink)
+                        .font(br0Theme.choice())
+                        .foregroundStyle(br0Theme.ink)
                         .padding(.horizontal, 12).padding(.vertical, 11)
                 }
                 .menuStyle(.borderlessButton)
                 Spacer()
                 Button { state.compactWorkspace = true } label: {
                     Label("Compact view", systemImage: "rectangle.compress.vertical")
-                        .font(SaytuckTheme.choice())
+                        .font(br0Theme.choice())
                 }.buttonStyle(.plain).padding(.horizontal, 12)
-                SettingsLink { Label("Settings", systemImage: "gearshape").font(SaytuckTheme.choice()) }
+                SettingsLink { Label("Settings", systemImage: "gearshape").font(br0Theme.choice()) }
                     .buttonStyle(.plain)
                     .padding(12)
             }
             .padding(14)
-            .background(SaytuckTheme.sidebar)
+            .background(br0Theme.sidebar)
             .navigationSplitViewColumnWidth(min: 180, ideal: 205, max: 240)
         } detail: {
             Group {
@@ -209,7 +209,7 @@ struct SaytuckMainWindow: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
-                        Text(navigation.section.rawValue).font(SaytuckTheme.heading(32))
+                        Text(navigation.section.rawValue).font(br0Theme.heading(32))
                             .accessibilityAddTraits(.isHeader)
                     switch navigation.section {
                     case .assistant: EmptyView()
@@ -227,7 +227,7 @@ struct SaytuckMainWindow: View {
                     }
                 }
             }
-            .background(SaytuckTheme.canvas)
+            .background(br0Theme.canvas)
             .safeAreaInset(edge: .bottom) {
                 if navigation.section != .today {
                     HStack {
@@ -240,12 +240,12 @@ struct SaytuckMainWindow: View {
                     .font(.callout)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
-                    .background(SaytuckTheme.surface)
+                    .background(br0Theme.surface)
                     .accessibilityElement(children: .combine)
                 }
             }
         }
-        .foregroundStyle(SaytuckTheme.ink)
+        .foregroundStyle(br0Theme.ink)
         .confirmationDialog("Replace your unfinished question?", isPresented: Binding(
             get: { navigation.pendingFollowUp != nil },
             set: { if !$0 { navigation.pendingFollowUp = nil } }
@@ -300,12 +300,12 @@ struct SaytuckMainWindow: View {
             HStack(spacing: 16) {
                 Image(systemName: state.isRecording ? "waveform.circle.fill" : "waveform.badge.mic")
                     .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(Color.saytuckAccent)
+                    .foregroundStyle(Color.br0Accent)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Your words, your way").font(SaytuckTheme.heading(23))
+                    Text("Your words, your way").font(br0Theme.heading(23))
                     Text("Speak a message or idea. Review the original anytime.")
-                        .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.callout).foregroundStyle(br0Theme.secondary)
                 }
                 Spacer()
                 if state.lastOutput.isEmpty && !state.captureBusy {
@@ -315,7 +315,7 @@ struct SaytuckMainWindow: View {
             .padding(.vertical, 4)
             if !state.microphoneAuthorized || !state.speechAuthorized || !state.accessibilityAuthorized {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Set up dictation").font(SaytuckTheme.section())
+                    Text("Set up dictation").font(br0Theme.section())
                     permission("Microphone", granted: state.microphoneAuthorized) { Task { await state.requestMicrophonePermission() } }
                     HStack {
                         Label("Speech Model", systemImage: state.speechAuthorized ? "checkmark.circle" : "circle")
@@ -325,7 +325,7 @@ struct SaytuckMainWindow: View {
                     permission("Accessibility (optional)", granted: state.accessibilityAuthorized) { state.requestAccessibilityPermission() }
                 }
                 .padding(12)
-                .background(SaytuckTheme.source.opacity(0.5), in: RoundedRectangle(cornerRadius: SaytuckTheme.radiusCard))
+                .background(br0Theme.source.opacity(0.5), in: RoundedRectangle(cornerRadius: br0Theme.radiusCard))
             }
             Picker("Writing mode", selection: $state.mode) {
                 ForEach(WritingMode.allCases) { Text($0.label).tag($0) }
@@ -345,7 +345,7 @@ struct SaytuckMainWindow: View {
             Text(state.voiceShortcutsEnabled
                  ? "Hold Right Control to dictate. Release to transcribe. Accessibility allows typing in other apps."
                  : "Use Start Dictation to capture a note. Voice shortcuts are off.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
             if state.isRecording { ProgressView(value: state.audioLevel).accessibilityLabel("Microphone level") }
             if !state.lastOutput.isEmpty {
                 output("Output", text: state.lastOutput)
@@ -364,7 +364,7 @@ struct SaytuckMainWindow: View {
             Button { state.toggleRecording() } label: {
                 Label(state.isRecording ? "Finish Dictation" : "Start Dictation", systemImage: state.isRecording ? "stop.fill" : "mic.fill")
             }
-            .buttonStyle(SaytuckPrimaryButton()).fixedSize()
+            .buttonStyle(br0PrimaryButton()).fixedSize()
             .keyboardShortcut("d", modifiers: [.command, .shift])
             .disabled(!state.isRecording && state.captureBusy)
             if state.isRecording { Button("Cancel") { state.cancelRecording() } }
@@ -374,10 +374,10 @@ struct SaytuckMainWindow: View {
     private var meetings: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Calls and meetings").font(SaytuckTheme.heading(22))
+                Text("Calls and meetings").font(br0Theme.heading(22))
                 CallLauncher()
                 Text("Join first. With everyone’s permission, record calls routed through this Mac. Other apps’ audio may be included. Notes appear after you stop.")
-                    .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.callout).foregroundStyle(br0Theme.secondary)
                 HStack {
                     Toggle("Keep audio after transcription", isOn: $state.keepCallAudio)
                         .disabled(state.captureBusy)
@@ -403,7 +403,7 @@ struct SaytuckMainWindow: View {
                 HStack(spacing: 12) {
                     Image(systemName: "waveform")
                         .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(state.isProcessing ? SaytuckTheme.companionSignal : SaytuckTheme.accent)
+                        .foregroundStyle(state.isProcessing ? br0Theme.companionSignal : br0Theme.accent)
                         .symbolEffect(.pulse, options: .repeating, isActive: state.meetingActive || state.systemAudioActive)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
@@ -412,7 +412,7 @@ struct SaytuckMainWindow: View {
                         Text(state.isProcessing
                              ? "Your original audio is kept safe until processing finishes."
                              : (state.recordingBothSources ? "Microphone + Mac audio" : state.meetingActive ? "Microphone" : "Mac audio"))
-                            .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.caption).foregroundStyle(br0Theme.secondary)
                     }
                     Spacer(minLength: 8)
                     if !state.isProcessing {
@@ -422,7 +422,7 @@ struct SaytuckMainWindow: View {
                     }
                 }
                 .padding(16)
-                .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 12))
+                .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityElement(children: .combine)
             } else {
                 HStack(spacing: 8) {
@@ -431,7 +431,7 @@ struct SaytuckMainWindow: View {
                          ? "Record your mic and Mac audio together. br0 will ask before recording."
                          : "Record Mac audio or choose microphone-only capture in Recording options. br0 asks first.")
                 }
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
             }
 
             if state.showSystemAudioPermissionHelp {
@@ -440,21 +440,21 @@ struct SaytuckMainWindow: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Coming up").font(SaytuckTheme.heading(18))
+                    Text("Coming up").font(br0Theme.heading(18))
                     Spacer()
                     Button("Refresh") { state.checkMeetings() }
-                        .buttonStyle(.plain).foregroundStyle(SaytuckTheme.companionSignal)
+                        .buttonStyle(.plain).foregroundStyle(br0Theme.companionSignal)
                 }
                 if state.calendarMeetings.isEmpty {
                     HStack(spacing: 8) {
-                        Image(systemName: "calendar").foregroundStyle(SaytuckTheme.companionSignal)
+                        Image(systemName: "calendar").foregroundStyle(br0Theme.companionSignal)
                         Text(state.calendarSnapshotReady
                              ? "No meetings in the next 24 hours."
                              : "Refresh to check Calendar and load upcoming meetings.")
-                            .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.callout).foregroundStyle(br0Theme.secondary)
                     }
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 } else {
                     VStack(spacing: 0) {
                         ForEach(state.calendarMeetings.prefix(5)) { meeting in
@@ -462,7 +462,7 @@ struct SaytuckMainWindow: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(meeting.title).fontWeight(.medium).lineLimit(1).help(meeting.title)
                                     Text(meeting.start.formatted(date: .abbreviated, time: .shortened))
-                                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                                        .font(.caption).foregroundStyle(br0Theme.secondary)
                                 }
                                 Spacer(minLength: 8)
                                 if let joinURL = meeting.joinURL {
@@ -488,27 +488,27 @@ struct SaytuckMainWindow: View {
                                 .help("Recording reminder options")
                                 if state.armedMeetingIDs.contains(meeting.id) {
                                     Image(systemName: "bell.badge.fill")
-                                        .foregroundStyle(SaytuckTheme.companionSignal)
+                                        .foregroundStyle(br0Theme.companionSignal)
                                         .accessibilityLabel("Recording reminder armed")
                                 }
                             }
                             .padding(.vertical, 12)
-                            .overlay(alignment: .bottom) { SaytuckTheme.line.frame(height: 1) }
+                            .overlay(alignment: .bottom) { br0Theme.line.frame(height: 1) }
                         }
                     }
                     .padding(.horizontal, 16)
-                    .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                     if !state.armedMeetingIDs.isEmpty || state.scheduledMeetingTitle != nil {
                         Toggle("Meeting reminders are on", isOn: $state.meetingAssistEnabled)
                             .toggleStyle(.checkbox)
                         Text("br0 asks again before each recording. Keep br0 open for reminders.")
-                            .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.caption).foregroundStyle(br0Theme.secondary)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle("Meeting copilot", isOn: $state.meetingCopilotEnabled)
                             .toggleStyle(.checkbox)
                         Text("During a Mac audio recording, suggests a reply on the notch from the call on this Mac only. Nothing is spoken or sent. Microphone-only meetings stay unaffected.")
-                            .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.caption).foregroundStyle(br0Theme.secondary)
                         TextField("Your name in meetings (optional)", text: $state.copilotUserName)
                             .textFieldStyle(.roundedBorder)
                             .accessibilityLabel("Your name in meetings")
@@ -517,17 +517,17 @@ struct SaytuckMainWindow: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your notes").font(SaytuckTheme.heading(18))
+                Text("Your notes").font(br0Theme.heading(18))
                 TextEditor(text: $state.meetingScratchpad)
                     .font(.body)
                     .frame(height: 84)
                     .padding(8)
-                    .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                     .accessibilityLabel("Your meeting notes")
                     .disabled(state.isProcessing)
                 if state.meetingScratchpad.count > 16_000 {
                     Text("The first 16,000 characters stay between launches. Save the full note to History before closing.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
                 HStack {
                     Button("Ask about these notes") {
@@ -554,7 +554,7 @@ struct SaytuckMainWindow: View {
                 if let first = saved.first {
                     HStack {
                         Text("\(saved.count) follow-ups from this meeting")
-                            .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.callout).foregroundStyle(br0Theme.secondary)
                         Spacer(minLength: 10)
                         Button("Review follow-ups") {
                             switch first.state {
@@ -568,7 +568,7 @@ struct SaytuckMainWindow: View {
                     }
                 } else {
                     Text("Follow-up candidates appear after this meeting is saved.")
-                        .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.callout).foregroundStyle(br0Theme.secondary)
                 }
             }
         }
@@ -581,7 +581,7 @@ struct SaytuckMainWindow: View {
             if state.meetingActive { state.toggleMeeting() }
             else { state.toggleSystemAudio(includeMicrophone: state.canRecordBothSources) }
         }
-        .buttonStyle(SaytuckPrimaryButton()).fixedSize()
+        .buttonStyle(br0PrimaryButton()).fixedSize()
         .disabled(state.systemAudioChanging || (!state.systemAudioActive && !state.meetingActive && state.captureBusy))
     }
 
@@ -597,7 +597,7 @@ struct SaytuckMainWindow: View {
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Search History")
             let files = state.history.filter { state.historyMatches($0, query: navigation.query) }
-            if files.isEmpty { Text(navigation.query.isEmpty ? "Saved conversations, dictation and meeting notes appear here." : "No matching entries. Try a different word or clear the search.").foregroundStyle(SaytuckTheme.secondary) }
+            if files.isEmpty { Text(navigation.query.isEmpty ? "Saved conversations, dictation and meeting notes appear here." : "No matching entries. Try a different word or clear the search.").foregroundStyle(br0Theme.secondary) }
             ForEach(files, id: \.self) { url in
                 Button {
                     navigation.selection = navigation.selection == url ? nil : url
@@ -612,7 +612,7 @@ struct SaytuckMainWindow: View {
                     .accessibilityValue(navigation.selection == url ? "Expanded" : "Collapsed")
                     .help(state.historyLabel(url))
                     .padding(12)
-                    .background(navigation.selection == url ? SaytuckTheme.source : SaytuckTheme.surface,
+                    .background(navigation.selection == url ? br0Theme.source : br0Theme.surface,
                                 in: RoundedRectangle(cornerRadius: 10))
                 if navigation.selection == url, let text = state.historyText(url) {
                     output("Saved entry", text: text)
@@ -622,7 +622,7 @@ struct SaytuckMainWindow: View {
             }
             if !state.recoveryFiles.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Recordings available to retry").font(SaytuckTheme.section())
+                    Text("Recordings available to retry").font(br0Theme.section())
                     ForEach(state.recoveryFiles, id: \.self) { url in
                         HStack {
                             Text(state.historyLabel(url))
@@ -633,7 +633,7 @@ struct SaytuckMainWindow: View {
                     }
                 }
                 .padding(12)
-                .background(SaytuckTheme.source.opacity(0.5), in: RoundedRectangle(cornerRadius: SaytuckTheme.radiusCard))
+                .background(br0Theme.source.opacity(0.5), in: RoundedRectangle(cornerRadius: br0Theme.radiusCard))
             }
         }
     }
@@ -662,18 +662,18 @@ struct SaytuckMainWindow: View {
     private func output(_ title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title).font(SaytuckTheme.choice(selected: true))
+                Text(title).font(br0Theme.choice(selected: true))
                 Spacer()
                 Button("Copy") { state.copyText(text) }.accessibilityLabel("Copy \(title)")
             }
-            Text(text).font(SaytuckTheme.reading()).lineSpacing(4).textSelection(.enabled)
+            Text(text).font(br0Theme.reading()).lineSpacing(4).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
-        .background(SaytuckTheme.source.opacity(0.5), in: RoundedRectangle(cornerRadius: SaytuckTheme.radiusCard))
+        .background(br0Theme.source.opacity(0.5), in: RoundedRectangle(cornerRadius: br0Theme.radiusCard))
         .overlay {
-            RoundedRectangle(cornerRadius: SaytuckTheme.radiusCard)
-                .strokeBorder(SaytuckTheme.line, lineWidth: 1).allowsHitTesting(false)
+            RoundedRectangle(cornerRadius: br0Theme.radiusCard)
+                .strokeBorder(br0Theme.line, lineWidth: 1).allowsHitTesting(false)
         }
     }
 }
@@ -704,8 +704,8 @@ private struct CompactControlView: View {
             }
             footer
         }
-        .foregroundStyle(SaytuckTheme.ink)
-        .background(SaytuckTheme.companionCanvas)
+        .foregroundStyle(br0Theme.ink)
+        .background(br0Theme.companionCanvas)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.isRecording || recordingMeeting || state.isProcessing)
     }
 
@@ -715,10 +715,10 @@ private struct CompactControlView: View {
                 .resizable().interpolation(.high).frame(width: 27, height: 27)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("br0").font(SaytuckTheme.heading(21))
+                Text("br0").font(br0Theme.heading(21))
                 Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
                     .font(.system(size: 12, weight: .regular))
-                    .foregroundStyle(SaytuckTheme.secondary)
+                    .foregroundStyle(br0Theme.secondary)
             }
             Spacer()
             Button { state.openRecall() } label: {
@@ -752,19 +752,19 @@ private struct CompactControlView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        .background(SaytuckTheme.companionHeader)
+        .background(br0Theme.companionHeader)
     }
 
     private var voiceControl: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(state.isRecording ? "Listening" : "Voice typing")
-                    .font(SaytuckTheme.heading(19))
+                    .font(br0Theme.heading(19))
                 Spacer()
                 if state.isRecording {
                     Label("On", systemImage: "waveform")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(SaytuckTheme.accent)
+                        .foregroundStyle(br0Theme.accent)
                 }
             }
             Text(state.isRecording ? "Finish to transcribe, or press Escape to cancel."
@@ -773,7 +773,7 @@ private struct CompactControlView: View {
                     ? "Use the shortcut in another app to type there. Start here to capture a note."
                     : "Speak a note, then review or copy the transcript.")
                 .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(SaytuckTheme.secondary)
+                .foregroundStyle(br0Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
                 if !state.isRecording && needsVoice { state.showingSetup = true }
@@ -783,7 +783,7 @@ private struct CompactControlView: View {
                       systemImage: state.isRecording ? "stop.fill" : "waveform")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(SaytuckPrimaryButton())
+            .buttonStyle(br0PrimaryButton())
             .disabled(!state.isRecording && state.captureBusy)
             HStack(spacing: 8) {
                 if !state.voiceShortcutsEnabled {
@@ -800,22 +800,22 @@ private struct CompactControlView: View {
                 }.labelsHidden().fixedSize().disabled(state.captureBusy)
             }
             .font(.system(size: 11, weight: .regular))
-            .foregroundStyle(SaytuckTheme.secondary)
+            .foregroundStyle(br0Theme.secondary)
         }
         .padding(16)
-        .background(SaytuckTheme.companionInset, in: RoundedRectangle(cornerRadius: 14))
+        .background(br0Theme.companionInset, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var meetingControl: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "calendar")
-                    .foregroundStyle(SaytuckTheme.companionSignal)
+                    .foregroundStyle(br0Theme.companionSignal)
                 Text("Next meeting").font(.system(size: 14, weight: .medium))
                 Spacer()
                 Button(state.calendarSnapshotReady ? "Refresh" : "Connect") { state.checkMeetings() }
                     .font(.system(size: 12, weight: .medium))
-                    .buttonStyle(.plain).foregroundStyle(SaytuckTheme.companionSignal)
+                    .buttonStyle(.plain).foregroundStyle(br0Theme.companionSignal)
             }
             if let meeting = state.calendarMeetings.first {
                 HStack(spacing: 10) {
@@ -823,19 +823,19 @@ private struct CompactControlView: View {
                         Text(meeting.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                         Text(meeting.start.formatted(date: .omitted, time: .shortened))
                             .font(.system(size: 12, weight: .regular).monospacedDigit())
-                            .foregroundStyle(SaytuckTheme.secondary)
+                            .foregroundStyle(br0Theme.secondary)
                     }
                     Spacer(minLength: 4)
                     if meeting.joinURL != nil {
                         Button("Join") { state.openMeeting(meeting) }
-                            .buttonStyle(SaytuckPrimaryButton())
+                            .buttonStyle(br0PrimaryButton())
                             .controlSize(.small)
                     }
                 }
             } else {
                 Text(state.calendarSnapshotReady ? "Nothing coming up" : "Calendar not connected")
                     .font(.system(size: 13, weight: .regular))
-                    .foregroundStyle(SaytuckTheme.secondary)
+                    .foregroundStyle(br0Theme.secondary)
             }
             Button {
                 if state.meetingActive { state.toggleMeeting() }
@@ -848,7 +848,7 @@ private struct CompactControlView: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(recordingMeeting ? SaytuckTheme.accent : SaytuckTheme.ink)
+            .foregroundStyle(recordingMeeting ? br0Theme.accent : br0Theme.ink)
             .frame(minHeight: 40)
             .disabled(!recordingMeeting && state.captureBusy)
             .accessibilityHint("Recording starts only when you choose this control and remains visible while active.")
@@ -858,7 +858,7 @@ private struct CompactControlView: View {
 
     @ViewBuilder private var recentWork: some View {
         if state.isProcessing && !state.partialTranscript.isEmpty {
-            Text("Transcribing…").font(.callout).foregroundStyle(SaytuckTheme.secondary)
+            Text("Transcribing…").font(.callout).foregroundStyle(br0Theme.secondary)
             Text(state.partialTranscript).lineLimit(4).truncationMode(.head)
         } else if let recent = state.recentCapture {
             VStack(alignment: .leading, spacing: 8) {
@@ -877,18 +877,18 @@ private struct CompactControlView: View {
                     .textSelection(.enabled)
             }
             .padding(14)
-            .background(SaytuckTheme.companionInset, in: RoundedRectangle(cornerRadius: 12))
+            .background(br0Theme.companionInset, in: RoundedRectangle(cornerRadius: 12))
         } else {
             HStack(spacing: 10) {
                 Image(systemName: "text.alignleft")
-                    .foregroundStyle(SaytuckTheme.companionSignal)
+                    .foregroundStyle(br0Theme.companionSignal)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Recent transcript")
                         .font(.system(size: 13, weight: .medium))
                     Text("Your last capture will be ready here to reuse.")
                         .font(.system(size: 12, weight: .regular))
-                        .foregroundStyle(SaytuckTheme.secondary)
+                        .foregroundStyle(br0Theme.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -899,10 +899,10 @@ private struct CompactControlView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             Image(systemName: state.captureBusy ? "waveform" : "lock.fill")
-                .foregroundStyle(state.captureBusy ? SaytuckTheme.accent : SaytuckTheme.companionSignal)
+                .foregroundStyle(state.captureBusy ? br0Theme.accent : br0Theme.companionSignal)
             Text(state.status == "Ready" ? "On this Mac" : state.status)
                 .lineLimit(2).help(state.status).font(.system(size: 11, weight: .regular))
-                .foregroundStyle(SaytuckTheme.secondary)
+                .foregroundStyle(br0Theme.secondary)
             Spacer(minLength: 4)
             Button("Today") { state.showMorningBrief() }.buttonStyle(.plain)
             Button("Guide") { state.requestCompanion(.teach) }.buttonStyle(.plain)
@@ -911,9 +911,9 @@ private struct CompactControlView: View {
                 state.requestCompanion(.talk)
             }
             .buttonStyle(.plain).font(.system(size: 12, weight: .medium))
-            .foregroundStyle(SaytuckTheme.companionSignal)
+            .foregroundStyle(br0Theme.companionSignal)
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
-        .background(SaytuckTheme.companionHeader)
+        .background(br0Theme.companionHeader)
     }
 }

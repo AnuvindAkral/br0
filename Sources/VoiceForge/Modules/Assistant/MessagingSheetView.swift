@@ -556,7 +556,7 @@ struct MessagingSheetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Messages").font(SaytuckTheme.title()).accessibilityAddTraits(.isHeader)
+                Text("Messages").font(br0Theme.title()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done", role: .cancel) { dismiss() }
             }
@@ -566,7 +566,7 @@ struct MessagingSheetView: View {
         }
         .padding(24)
         .frame(minWidth: 560, idealWidth: 700, minHeight: 520, idealHeight: 700)
-        .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink).tint(SaytuckTheme.accent)
+        .background(br0Theme.canvas).foregroundStyle(br0Theme.ink).tint(br0Theme.accent)
         .onChange(of: suppressionReason) { _, reason in
             if reason != nil { model.suppressionDidStart() }
         }
@@ -584,26 +584,26 @@ struct MessagingSheetView: View {
         VStack(alignment: .leading, spacing: 14) {
             if let reason = suppressionReason {
                 Label(MessagingSheetPolicy.suppressionCopy(reason), systemImage: "moon")
-                    .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.callout).foregroundStyle(br0Theme.secondary)
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 10))
+                    .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 10))
             }
             TextField("Draft a reply to Priya about Friday", text: $model.goal)
                 .textFieldStyle(.roundedBorder).accessibilityLabel("Your goal")
                 .disabled(model.isBusy)
             Text("Start with what you want to say, then read one chat window you choose. Nothing is read until you pick a window.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
             if let continuation = model.continuationNotice {
                 Label(continuation, systemImage: "arrow.triangle.branch")
-                    .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.callout).foregroundStyle(br0Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let refusal = MessagingLocalGuard.refusal(for: assistant.configuration) {
-                Text(refusal).font(.callout).foregroundStyle(SaytuckTheme.errorRed).fixedSize(horizontal: false, vertical: true)
+                Text(refusal).font(.callout).foregroundStyle(br0Theme.errorRed).fixedSize(horizontal: false, vertical: true)
                 SettingsLink { Text("Open Settings") }.font(.callout)
             } else {
                 Text(MessagingLocalGuard.destination(for: assistant.configuration))
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             windowSection
             if model.source != nil || model.hasWindow || model.confirmedRecipient != nil {
@@ -622,11 +622,11 @@ struct MessagingSheetView: View {
                 }
             }
             if let status = model.status {
-                Text(status).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                Text(status).font(.callout).foregroundStyle(br0Theme.secondary)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
             if let notice = model.notice {
-                Text(notice).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                Text(notice).font(.callout).foregroundStyle(br0Theme.secondary)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -644,66 +644,66 @@ struct MessagingSheetView: View {
                 }
                 .disabled(model.isBusy || model.desktop.isBusy || localSettingsRefusal)
                 Text("One window, screen level only. Sensitive windows are refused.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             if let label = model.windowLabel {
                 Text(label).font(.callout.weight(.medium)).lineLimit(2)
             }
             if let source = model.source {
                 if let coverage = source.coverage {
-                    Text(coverage).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                    Text(coverage).font(.callout).foregroundStyle(br0Theme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 10) {
                     if let header = model.windowHeader {
-                        Text("Chat header: \(header)").font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        Text("Chat header: \(header)").font(.caption).foregroundStyle(br0Theme.secondary)
                     }
-                    Text("Language: \(model.language.label)").font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    Text("Language: \(model.language.label)").font(.caption).foregroundStyle(br0Theme.secondary)
                 }
             }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder private var recipientSection: some View {
         VStack(alignment: .leading, spacing: 9) {
             if let confirmed = model.confirmedRecipient {
                 HStack(spacing: 8) {
-                    Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(SaytuckTheme.accent).accessibilityHidden(true)
+                    Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(br0Theme.accent).accessibilityHidden(true)
                     Text("Recipient confirmed: \(confirmed)").font(.callout.weight(.medium))
                     Spacer()
                     Button("Change") { model.clearRecipient() }.buttonStyle(.link)
                 }
                 Text("Rechecked against the window header before any insert. BR0 never presses Send.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 if model.source != nil {
                     if let header = model.windowHeader {
                         switch PersonResolver.revalidate(confirmed: confirmed, windowHeader: header) {
                         case .mismatch(let read):
                             Label(PersonResolver.refusalCopy(confirmed: confirmed, read: read), systemImage: "exclamationmark.triangle")
-                                .font(.callout).foregroundStyle(SaytuckTheme.errorRed)
+                                .font(.callout).foregroundStyle(br0Theme.errorRed)
                                 .fixedSize(horizontal: false, vertical: true)
                         case .unreadable:
                             Text(PersonResolver.unreadableCopy(confirmed: confirmed))
-                                .font(.callout).foregroundStyle(SaytuckTheme.errorRed)
+                                .font(.callout).foregroundStyle(br0Theme.errorRed)
                                 .fixedSize(horizontal: false, vertical: true)
                         case .matches:
                             EmptyView()
                         }
                     } else {
                         Text(PersonResolver.unreadableCopy(confirmed: confirmed))
-                            .font(.callout).foregroundStyle(SaytuckTheme.errorRed)
+                            .font(.callout).foregroundStyle(br0Theme.errorRed)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     Text("Pick the window to check this recipient against its header.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
                 if assistant.messagingStyle.sampleCount(for: confirmed) > 0 {
                     HStack {
                         Text("\(assistant.messagingStyle.sampleCount(for: confirmed)) of 3 accepted drafts learned from this chat.")
-                            .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.caption).foregroundStyle(br0Theme.secondary)
                         Spacer()
                         Button("Forget learned style") { model.resetStyle(assistant: assistant) }
                             .buttonStyle(.link).font(.caption)
@@ -720,13 +720,13 @@ struct MessagingSheetView: View {
                                 HStack(alignment: .firstTextBaseline) {
                                     Text(candidate.name).font(.callout.weight(.medium))
                                     Spacer(minLength: 8)
-                                    Text(candidate.detail).font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                                    Text(candidate.detail).font(.caption).foregroundStyle(br0Theme.secondary)
                                         .lineLimit(1)
                                 }
                                 .padding(.horizontal, 9).padding(.vertical, 7)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
-                                .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 8))
+                                .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 8))
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint(candidate.detail)
@@ -734,7 +734,7 @@ struct MessagingSheetView: View {
                     }
                 } else if model.windowHeader == nil {
                     Text("Couldn’t read the chat header. Type the recipient name to confirm.")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
                 if let header = model.windowHeader {
                     Button("Use window text as recipient: \(header)") { model.confirmRecipient(header) }
@@ -750,7 +750,7 @@ struct MessagingSheetView: View {
             }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var summarySection: some View {
@@ -763,7 +763,7 @@ struct MessagingSheetView: View {
             }
             if MessagingSheetPolicy.isLookupGoal(model.goal) {
                 Text(MessagingSheetPolicy.visibleLimitCopy)
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let summary = model.summaryText {
@@ -781,11 +781,11 @@ struct MessagingSheetView: View {
                 }
             } else {
                 Text("Summaries cite lines from the chosen window only. Suppression quiet mode skips the automatic summary; you can still ask explicitly.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 10))
+        .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var draftSection: some View {
@@ -794,51 +794,51 @@ struct MessagingSheetView: View {
                 Text("Reply draft").font(.callout.weight(.medium))
                 Spacer()
                 Button("Draft reply") { model.draft(assistant: assistant) }
-                    .buttonStyle(SaytuckPrimaryButton())
+                    .buttonStyle(br0PrimaryButton())
                     .disabled(!model.canDraft || localSettingsRefusal)
             }
             if model.generatedDraft == nil && model.draftText.isEmpty {
                 Text(model.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                      ? "Say what you want to reply in the goal field first."
                      : "Drafting uses the chat’s language tag and your learned style when learning is on.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             } else {
                 TextEditor(text: $model.draftText)
                     .font(.system(size: 15)).scrollContentBackground(.hidden)
                     .padding(9).frame(height: 126)
-                    .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+                    .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityLabel("Editable message draft")
                 if let source = model.source {
                     let extra = DraftReview.numbersToCheck(in: model.draftText, source: source.text)
                     if !extra.isEmpty {
                         Label("Numbers absent from the window: \(extra.prefix(8).joined(separator: ", "))",
                               systemImage: "exclamationmark.circle")
-                            .font(.callout).foregroundStyle(SaytuckTheme.errorRed)
+                            .font(.callout).foregroundStyle(br0Theme.errorRed)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 HStack {
                     Button("Copy") { model.copyDraft() }.disabled(!model.hasDraft || model.isBusy)
                     Button("Insert in chosen window") { model.insertDraft(state: state, assistant: assistant) }
-                        .buttonStyle(SaytuckPrimaryButton()).disabled(!model.hasDraft || model.isBusy)
+                        .buttonStyle(br0PrimaryButton()).disabled(!model.hasDraft || model.isBusy)
                     Button("Keep locally") {
                         model.keep(assistant: assistant)
                         state.refreshHistory()
                     }.disabled(!model.hasDraft || model.isBusy)
                 }
                 Text("Insert places the draft only in the chat field you focused in the chosen window. BR0 never presses Send; review it in the chat and send it yourself.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if assistant.learnFromEdits, let person = model.confirmedRecipient {
                     let tip = assistant.messagingGuidance(for: person)
                     if !tip.isEmpty {
                         Text("Style tip: \(tip)")
-                            .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                            .font(.caption).foregroundStyle(br0Theme.secondary)
                     }
                 }
             }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 12))
     }
 }

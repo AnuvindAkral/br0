@@ -40,7 +40,7 @@ final class NotchOverlay: NSObject {
         @MainActor fileprivate var tint: Color {
             switch self {
             case .idle, .finished, .processing, .speaking, .copilot: NotchHubView.powder
-            case .recording: SaytuckTheme.recordingRed
+            case .recording: br0Theme.recordingRed
             case .attention: Color(red: 1, green: 0.77, blue: 0.45)
             }
         }

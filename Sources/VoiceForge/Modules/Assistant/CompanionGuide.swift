@@ -377,7 +377,7 @@ struct CompanionGuideView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(session.purpose.title).font(SaytuckTheme.heading(29)).accessibilityAddTraits(.isHeader)
+                Text(session.purpose.title).font(br0Theme.heading(29)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done", role: .cancel) { dismiss() }
             }
@@ -387,7 +387,7 @@ struct CompanionGuideView: View {
         }
         .padding(24)
         .frame(minWidth: 520, idealWidth: 640, minHeight: 470, idealHeight: 675)
-        .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink).tint(SaytuckTheme.accent)
+        .background(br0Theme.canvas).foregroundStyle(br0Theme.ink).tint(br0Theme.accent)
         .onDisappear {
             session.close()
             presentation.pending = nil
@@ -439,7 +439,7 @@ struct CompanionGuideView: View {
             Text(session.source?.label ?? "Paste the text you want br0 to read")
                 .font(.callout.weight(.medium)).lineLimit(2)
             if let coverage = session.source?.coverage {
-                Text(coverage).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                Text(coverage).font(.callout).foregroundStyle(br0Theme.secondary)
             }
             if session.pageCount > 1 {
                 HStack {
@@ -450,16 +450,16 @@ struct CompanionGuideView: View {
             }
             TextEditor(text: $session.excerpt)
                 .font(.system(size: 14)).scrollContentBackground(.hidden).padding(8).frame(height: 156)
-                .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+                .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityLabel("Selected excerpt")
             Text("\(session.excerpt.count) of \(GuideSource.excerptLimit) characters. Edit the excerpt before asking.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
             HStack {
                 Text(assistant.configuration.provider == .apple ? "Apple Intelligence · On this Mac" : "\(assistant.configuration.provider.label) · \(assistant.remoteDestination)")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
                 Spacer()
                 Button(session.purpose == .teach ? "Get next step" : "Talk it through") { submit() }
-                    .buttonStyle(SaytuckPrimaryButton()).disabled(session.request == nil)
+                    .buttonStyle(br0PrimaryButton()).disabled(session.request == nil)
             }
         }
         .disabled(session.activity != nil)
@@ -477,7 +477,7 @@ struct CompanionGuideView: View {
             }.font(.callout)
         }
         if let status = session.status {
-            Text(status).font(.callout).foregroundStyle(SaytuckTheme.secondary).textSelection(.enabled)
+            Text(status).font(.callout).foregroundStyle(br0Theme.secondary).textSelection(.enabled)
         }
         if let response = session.response, response.request == session.request {
             VStack(alignment: .leading, spacing: 10) {
@@ -500,7 +500,7 @@ struct CompanionGuideView: View {
                 }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(SaytuckTheme.source, in: RoundedRectangle(cornerRadius: 12))
+            .background(br0Theme.source, in: RoundedRectangle(cornerRadius: 12))
         }
     }
 
@@ -546,7 +546,7 @@ private struct TeachingWindowControls: View {
             }
             if desktop.isWatching {
                 HStack(spacing: 8) {
-                    Circle().fill(SaytuckTheme.accent).frame(width: 8, height: 8)
+                    Circle().fill(br0Theme.accent).frame(width: 8, height: 8)
                     Text("Watching chosen window locally. Esc stops.")
                         .font(.callout.weight(.medium))
                     Spacer()
@@ -563,18 +563,18 @@ private struct TeachingWindowControls: View {
                     }
                 }
                 Text("Watching checks for visible text locally about every five seconds. Use the text below to attach it to your question.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
             if desktop.isBusy {
                 ProgressView().controlSize(.small).accessibilityLabel("Checking the chosen window")
             }
             if let status = desktop.status {
-                Text(status).font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                Text(status).font(.callout).foregroundStyle(br0Theme.secondary)
             }
             if let material = desktop.latest {
                 if let date = desktop.lastChecked {
                     Text("Last checked \(date.formatted(date: .omitted, time: .standard)) · \(desktop.observedChanges) text previews")
-                        .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        .font(.caption).foregroundStyle(br0Theme.secondary)
                 }
                 DisclosureGroup("Observed text") {
                     Text(material.text).font(.callout).textSelection(.enabled)
@@ -588,7 +588,7 @@ private struct TeachingWindowControls: View {
                 if !completedSteps.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(completedSteps.enumerated()), id: \.offset) { index, step in
-                            Text("\(index + 1). \(step)").font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                            Text("\(index + 1). \(step)").font(.caption).foregroundStyle(br0Theme.secondary)
                         }
                     }
                 }
@@ -599,7 +599,7 @@ private struct TeachingWindowControls: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+        .background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 10))
         .onExitCommand { desktop.stopWatching(reason: "Watching stopped by Escape."); desktop.companionCursor.hide() }
         .confirmationDialog("Click this navigation control?", isPresented: $presentation.confirmClick,
                             titleVisibility: .visible, presenting: presentation.pendingControl) { control in
@@ -617,7 +617,7 @@ private struct TeachingWindowControls: View {
         VStack(alignment: .leading, spacing: 8) {
             Button("Find navigation controls") { desktop.inspectControls() }
             Text("Supported native toolbar navigation only. br0 checks the same app, window and control again before acting.")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
             if !desktop.controls.isEmpty {
                 Picker("Navigation control", selection: $desktop.selectedControlID) {
                     Text("Choose a control").tag(UUID?.none)

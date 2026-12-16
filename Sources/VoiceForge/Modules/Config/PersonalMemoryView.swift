@@ -14,17 +14,17 @@ struct PersonalMemoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Personal memory").font(SaytuckTheme.heading(24))
+                Text("Personal memory").font(br0Theme.heading(24))
                 Spacer()
                 Button("Done") {
                     if model.hasEdits { model.requestClose() } else { dismiss() }
                 }
             }
             Text("Keep answers and details you want to reuse. They stay on this Mac until you choose to share them.")
-                .font(.callout).foregroundStyle(SaytuckTheme.secondary)
+                .font(.callout).foregroundStyle(br0Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let error = model.error {
-                Text(error).font(.callout).foregroundStyle(SaytuckTheme.accent).textSelection(.enabled)
+                Text(error).font(.callout).foregroundStyle(br0Theme.accent).textSelection(.enabled)
             }
             if model.loaded {
                 HStack {
@@ -41,7 +41,7 @@ struct PersonalMemoryView: View {
             }
         }
         .padding(22).frame(minWidth: 390, idealWidth: 510)
-        .background(SaytuckTheme.canvas).foregroundStyle(SaytuckTheme.ink)
+        .background(br0Theme.canvas).foregroundStyle(br0Theme.ink)
         .textFieldStyle(.roundedBorder)
         .onAppear { if !model.loaded { model.load() } }
         .interactiveDismissDisabled(model.hasEdits)
@@ -59,22 +59,22 @@ struct PersonalMemoryView: View {
     private var memoryList: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("\(model.entries.count) of \(PersonalMemoryStore.limit) kept")
-                .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(br0Theme.secondary)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 5) {
                     if model.matches.isEmpty {
                         Text(model.entries.isEmpty ? "No personal memories yet." : "No matching memories.")
-                            .font(.callout).foregroundStyle(SaytuckTheme.secondary).padding(.vertical, 14)
+                            .font(.callout).foregroundStyle(br0Theme.secondary).padding(.vertical, 14)
                     }
                     ForEach(model.matches) { memory in
                         let selected = model.saved?.id == memory.id
                         Button { model.requestSelection(memory) } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(memory.text).font(.system(size: 14)).lineLimit(2)
-                                Text(memory.sourceLabel).font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                                Text(memory.sourceLabel).font(.caption).foregroundStyle(br0Theme.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                            .background(selected ? SaytuckTheme.source : SaytuckTheme.surface,
+                            .background(selected ? br0Theme.source : br0Theme.surface,
                                         in: RoundedRectangle(cornerRadius: 9))
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain)
@@ -91,29 +91,29 @@ struct PersonalMemoryView: View {
                 .font(.callout.weight(.medium))
             TextEditor(text: $model.text).font(.system(size: 15))
                 .frame(height: 105).scrollContentBackground(.hidden)
-                .padding(8).background(SaytuckTheme.surface, in: RoundedRectangle(cornerRadius: 9))
+                .padding(8).background(br0Theme.surface, in: RoundedRectangle(cornerRadius: 9))
                 .accessibilityLabel("Memory text")
             Text("\(model.text.count) / \(PersonalMemoryStore.textLimit) characters")
-                .font(.caption).foregroundStyle(model.text.count > PersonalMemoryStore.textLimit ? SaytuckTheme.accent : SaytuckTheme.secondary)
+                .font(.caption).foregroundStyle(model.text.count > PersonalMemoryStore.textLimit ? br0Theme.accent : br0Theme.secondary)
             if let saved = model.saved {
                 Text("Source: \(saved.sourceLabel)").font(.caption).textSelection(.enabled)
                 Text("Kept \(saved.createdAt.formatted(date: .abbreviated, time: .shortened)) · Updated \(saved.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             } else {
                 TextField("Source, such as Written by me", text: $model.sourceLabel)
                     .accessibilityLabel("Memory source")
                 if model.sourceLabel.count > PersonalMemoryStore.sourceLabelLimit {
-                    Text("Use a one-line source of up to 160 characters.").font(.caption).foregroundStyle(SaytuckTheme.accent)
+                    Text("Use a one-line source of up to 160 characters.").font(.caption).foregroundStyle(br0Theme.accent)
                 }
             }
             HStack(spacing: 10) {
                 if model.saved != nil && !model.hasEdits {
                     Button("Copy text") { model.copySavedText() }
-                        .buttonStyle(SaytuckPrimaryButton())
+                        .buttonStyle(br0PrimaryButton())
                         .help("Copy this saved text to this Mac’s clipboard")
                 } else {
                     Button(model.saved == nil ? "Keep" : "Keep changes", action: model.keep)
-                        .buttonStyle(SaytuckPrimaryButton()).disabled(!model.canKeep)
+                        .buttonStyle(br0PrimaryButton()).disabled(!model.canKeep)
                 }
                 if let saved = model.saved {
                     Button("Use in Talk") { onUse(saved) }.buttonStyle(.bordered).disabled(model.hasEdits)
@@ -124,7 +124,7 @@ struct PersonalMemoryView: View {
             }
             if model.saved != nil {
                 Text(model.didCopy && !model.hasEdits ? "Copied. Paste it into the field you choose." : "Use in Talk attaches this memory to your next question.")
-                    .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                    .font(.caption).foregroundStyle(br0Theme.secondary)
             }
         }
     }

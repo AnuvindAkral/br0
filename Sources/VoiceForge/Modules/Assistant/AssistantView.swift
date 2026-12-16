@@ -30,6 +30,7 @@ struct AssistantView: View {
         @Published var showGmail = false
         @Published var showProvider = false
         @Published var guide: GuidePurpose?
+        @Published var showMessaging = false
         @Published var showProjects = false
         @Published var showSetup = false
         @Published var showMemory = false
@@ -55,6 +56,7 @@ struct AssistantView: View {
             showGmail = false
             showProvider = false
             guide = nil
+            showMessaging = false
             showProjects = false
             showSetup = false
             showMemory = false
@@ -92,6 +94,9 @@ struct AssistantView: View {
         .sheet(isPresented: $presentation.showProvider) { ProviderReviewView(assistant: assistant) }
         .sheet(item: $presentation.guide) { purpose in
             CompanionGuideView(purpose: purpose, assistant: assistant)
+        }
+        .sheet(isPresented: $presentation.showMessaging) {
+            MessagingSheetView(state: state, assistant: assistant, carry: state.messagingCarry)
         }
         .sheet(isPresented: $presentation.showProjects) {
             projectSheet
@@ -135,7 +140,8 @@ struct AssistantView: View {
 
     private var hasOpenSheet: Bool {
         presentation.editedDraft != nil || presentation.showLibrary || presentation.guide != nil
-            || presentation.showProjects || presentation.showSetup || presentation.showMemory || presentation.showProvider
+            || presentation.showMessaging || presentation.showProjects || presentation.showSetup || presentation.showMemory
+            || presentation.showProvider
     }
 
     private var projectSheet: some View {
@@ -258,6 +264,10 @@ struct AssistantView: View {
             }
             Button { presentation.guide = .review } label: {
                 homeActionLabel("Work with a note", symbol: "doc.text", detail: "Choose the context br0 can use")
+            }
+            Button { presentation.showMessaging = true } label: {
+                homeActionLabel("Help me reply in a chat", symbol: "bubble.left.and.text.bubble.right",
+                                detail: "Read one chat window you choose and draft locally")
             }
             Button { presentation.showProjects = true } label: {
                 homeActionLabel("Pick up a project", symbol: "bookmark", detail: "Return to a saved checkpoint")
@@ -512,6 +522,7 @@ struct AssistantView: View {
                 Button("Personal memory…") { presentation.showMemory = true }
                 Button("Guide me in a window…") { presentation.guide = .teach }
                 Button("Read a chat or file…") { presentation.guide = .review }
+                Button("Help me reply in a chat…") { presentation.showMessaging = true }
                 Button("Project checkpoints…") { presentation.showProjects = true }
                 Button("Latest dictation") { assistant.attach(label: "Latest dictation", text: state.lastTranscript) }
                     .disabled(state.lastTranscript.isEmpty)

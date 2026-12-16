@@ -100,6 +100,7 @@ final class AppState: ObservableObject {
     let assistant = AssistantWorkspace()
     let ownerVerifiedExport = OwnerVerifiedExport()
     let voiceConversation = VoiceConversationCoordinator()
+    let messagingCarry = MessagingCarry()
     private var voiceRecordingTurnID: UUID?
     private var voiceProcessingTurnID: UUID?
     private var voiceProcessingTask: Task<Void, Never>?
@@ -162,8 +163,11 @@ final class AppState: ObservableObject {
             UserDefaults.standard.set(data, forKey: "SuggestionSchedule")
         }
     }
-    @Published var meetingAssistEnabled = true {
-        didSet { meetingSchedule?.setEnabled(meetingAssistEnabled); processMeetingSchedule() }
+    @Published var meetingAssistEnabled = UserDefaults.standard.object(forKey: "MeetingAssistEnabled") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(meetingAssistEnabled, forKey: "MeetingAssistEnabled")
+            meetingSchedule?.setEnabled(meetingAssistEnabled); processMeetingSchedule()
+        }
     }
     private var meetingSchedule: MeetingSchedule?
     private var calendarWatch: Task<Void, Never>?
@@ -512,16 +516,27 @@ final class AppState: ObservableObject {
     private let meetingRecorder = AudioCapture()
     private let meetingDetector = MeetingDetector()
     private let systemAudioCapture = SystemAudioCapture()
+    private var meetingCopilot: MeetingCopilotSession?
+    private var copilotPeekReset: Task<Void, Never>?
+    @Published private(set) var copilotArmed = false
+    @Published var meetingCopilotEnabled = UserDefaults.standard.object(forKey: "MeetingCopilotEnabled") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(meetingCopilotEnabled, forKey: "MeetingCopilotEnabled") }
+    }
+    @Published var copilotUserName = UserDefaults.standard.string(forKey: "CopilotUserName") ?? "" {
+        didSet { UserDefaults.standard.set(String(copilotUserName.prefix(64)), forKey: "CopilotUserName") }
+    }
     private let shortcuts = ShortcutEngine(state: nil)
     private var notch: NotchOverlay?
     private var notchReset: Task<Void, Never>?
     private let recorder = AudioCapture()
+    private let livePreview = LivePreviewSession()
     private let transcriber = SpeechEngine.shared
     private let meetingCheckpoints = MeetingCheckpointStore(root: LocalStore.shared.root)
     private let inserter = TextInserter()
     private var insertionTarget: TextInserter.Target?
     private var shortcutRecording = false
     private var recordingStartedAt: Date?
+    private var stopRequestedAt: Date?
     private var recordingStoppedAt: Date?
 
     init() {
@@ -535,11 +550,13 @@ final class AppState: ObservableObject {
         UNUserNotificationCenter.current().delegate = notchNotificationObserver
         systemAudioCapture.onInterruption = { [weak self] error in
             guard let self else { return }
+            stopMeetingCopilot()
             systemAudioActive = false
             handleSystemAudioError(error)
         }
         systemAudioCapture.onFinished = { [weak self] url in
             guard let self else { return }
+            stopMeetingCopilot()
             systemAudioActive = false
             recordingBothSources = false
             releaseScheduledCapture()
@@ -550,6 +567,10 @@ final class AppState: ObservableObject {
             processAudio(url, kind: .system, owned: true, meetingTitle: scheduledMeetingTitle)
         }
         systemAudioCapture.onLevel = { [weak self] level in self?.audioLevel = level }
+        systemAudioCapture.onCopilotBuffer = { [weak self] box in
+            guard let self, let copilot = meetingCopilot, copilotArmed else { return }
+            copilot.append(buffer: box.buffer, source: box.source)
+        }
         refreshPermissions()
         // Let the workspace finish its initial layout before creating a floating panel.
         DispatchQueue.main.async { [weak self] in
@@ -724,6 +745,8 @@ final class AppState: ObservableObject {
                 if let voiceTurnID, voiceRecordingTurnID != voiceTurnID { return }
                 audioLevel = level
             }
+            let preview = livePreview
+            recorder.onBuffer = { [preview] buffer in preview.append(buffer) }
             try recorder.start()
             recordingStartedAt = Date()
             recordingStoppedAt = nil
@@ -734,6 +757,16 @@ final class AppState: ObservableObject {
             shortcutRecording = heldShortcut
             status = "Listening…"
             announceToVoiceOver(forAssistant ? "Listening for your question." : "Listening. Speak now.")
+            livePreview.onPartial = { [weak self] text in
+                guard let self, self.isRecording else { return }
+                self.partialTranscript = String(text.suffix(360))
+                self.overlay().show(String(text.suffix(110)), phase: .recording, level: self.audioLevel,
+                    primaryTitle: "Finish", primaryAction: { [weak self] in self?.stopRecording() },
+                    secondaryTitle: "Cancel", secondaryAction: { [weak self] in self?.cancelRecording() })
+            }
+            let previewVocabulary = SpeechVocabulary.phrases(from: speechVocabulary)
+            let previewLocale = localeIdentifier
+            Task { await livePreview.start(localeIdentifier: previewLocale, vocabulary: previewVocabulary) }
             showCaptureOverlay()
         } catch {
             status = "Couldn’t start the microphone: \(error.localizedDescription)"
@@ -741,6 +774,7 @@ final class AppState: ObservableObject {
     }
 
     func emergencyStopAll() {
+        NotificationCenter.default.post(name: .br0EmergencyStop, object: nil)
         if voiceConversation.isActive {
             stopVoiceConversation("Stopped. Everything is off.")
         }
@@ -751,6 +785,7 @@ final class AppState: ObservableObject {
             transcriptionTaskID = nil
         }
         assistant.stopSpeaking()
+        stopMeetingCopilot()
         if meetingActive { toggleMeeting() }
         else if systemAudioActive { toggleSystemAudio() }
         insertionTarget = nil
@@ -779,6 +814,7 @@ final class AppState: ObservableObject {
             return
         }
         guard isRecording else { return }
+        livePreview.stop()
         recorder.cancel()
         recordingStartedAt = nil
         recordingStoppedAt = nil
@@ -794,6 +830,7 @@ final class AppState: ObservableObject {
     }
 
     func stopRecording() {
+        stopRequestedAt = Date()
         if voiceRecordingTurnID != nil, voiceConversation.phase == .listening {
             finishVoiceConversationTurn()
             return
@@ -812,6 +849,7 @@ final class AppState: ObservableObject {
         shortcutRecording = false
         let target = insertionTarget
         insertionTarget = nil
+        livePreview.stop()
         do {
             processAudio(try recorder.stop(), kind: kind, owned: true, target: target, revealQuestion: revealQuestion,
                          voiceTurnID: voiceTurnID)
@@ -1351,14 +1389,128 @@ final class AppState: ObservableObject {
             overlay.show(status, phase: .recording, level: audioLevel,
                 primaryTitle: "Finish", primaryAction: { [weak self] in self?.stopRecording() },
                 secondaryTitle: "Cancel", secondaryAction: { [weak self] in self?.cancelRecording() })
-        } else {
-            overlay.show(status, phase: .recording, level: audioLevel,
-                primaryTitle: "Finish", primaryAction: { [weak self] in
-                    guard let self else { return }
-                    if meetingActive { toggleMeeting() }
-                    else if systemAudioActive { toggleSystemAudio() }
-                })
+            return
         }
+        if systemAudioActive, let title = copilotToggleTitle {
+            overlay.show(status, phase: .recording, level: audioLevel,
+                primaryTitle: "Finish", primaryAction: { [weak self] in self?.toggleSystemAudio() },
+                secondaryTitle: title, secondaryAction: { [weak self] in self?.toggleMeetingCopilot() })
+            return
+        }
+        overlay.show(status, phase: .recording, level: audioLevel,
+            primaryTitle: "Finish", primaryAction: { [weak self] in
+                guard let self else { return }
+                if meetingActive { toggleMeeting() }
+                else if systemAudioActive { toggleSystemAudio() }
+            })
+    }
+
+    private var copilotToggleTitle: String? {
+        if copilotArmed { return "Copilot off" }
+        return meetingCopilotEnabled ? "Copilot on" : nil
+    }
+
+    private func startMeetingCopilot() {
+        guard meetingCopilotEnabled, !copilotArmed, systemAudioActive else { return }
+        let memories: [String]
+        do {
+            memories = try PersonalMemoryStore().load()
+                .filter { $0.confirmation == .userConfirmed }
+                .prefix(3).map(\.text)
+        } catch {
+            memories = []
+        }
+        let session = MeetingCopilotSession(
+            generator: AppleFMCopilotGenerator(),
+            userName: copilotUserName,
+            scratchpad: meetingScratchpad,
+            memory: Array(memories),
+            isDictating: { [weak self] in
+                guard let self else { return false }
+                return isRecording || isRecordingQuestion || voiceConversation.isActive
+            },
+            isAssistantSpeaking: { [weak self] in self?.assistant.isSpeaking ?? false }
+        )
+        session.onPeek = { [weak self] suggestion in self?.showCopilotPeek(suggestion) }
+        session.onMetric = { [weak self] outcome, ms in self?.logCopilot(outcome: outcome, ms: ms) }
+        meetingCopilot = session
+        copilotArmed = true
+        overlay().setCopilotArmed(true)
+        let locale = localeIdentifier
+        let vocabulary = SpeechVocabulary.phrases(from: speechVocabulary)
+        Task { [weak self, weak session] in
+            guard let session else { return }
+            let started = await session.start(localeIdentifier: locale, vocabulary: vocabulary)
+            guard !started, let self, self.meetingCopilot === session else { return }
+            self.meetingCopilot = nil
+            self.copilotArmed = false
+            self.overlay().setCopilotArmed(false)
+            self.status = "Copilot can’t listen on this Mac right now. Recording continues."
+            self.showCaptureOverlay()
+        }
+    }
+
+    private func stopMeetingCopilot() {
+        copilotPeekReset?.cancel()
+        copilotPeekReset = nil
+        guard copilotArmed || meetingCopilot != nil else { return }
+        meetingCopilot?.stop()
+        meetingCopilot = nil
+        copilotArmed = false
+        notch?.setCopilotArmed(false)
+    }
+
+    private func toggleMeetingCopilot() {
+        if copilotArmed {
+            stopMeetingCopilot()
+        } else {
+            startMeetingCopilot()
+        }
+        if systemAudioActive { showCaptureOverlay() }
+    }
+
+    private func showCopilotPeek(_ suggestion: CopilotSuggestion) {
+        guard copilotArmed, systemAudioActive, !isRecording, !isProcessing else { return }
+        copilotPeekReset?.cancel()
+        overlay().show(suggestion.line, phase: .copilot,
+            primaryTitle: "Say it your way",
+            primaryAction: { [weak self] in
+                guard let self else { return }
+                self.meetingCopilot?.noteUsed()
+                self.dismissCopilotPeek()
+                self.startRecording()
+            },
+            secondaryTitle: "Dismiss",
+            secondaryAction: { [weak self] in
+                guard let self else { return }
+                self.meetingCopilot?.noteDismissed()
+                self.dismissCopilotPeek()
+            })
+        copilotPeekReset = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            guard self.overlay().currentPhase == .copilot else { return }
+            if self.overlay().isPointerInsideNotch { return }
+            self.meetingCopilot?.noteDismissed()
+            self.dismissCopilotPeek()
+        }
+    }
+
+    private func dismissCopilotPeek() {
+        copilotPeekReset?.cancel()
+        copilotPeekReset = nil
+        meetingCopilot?.clearSuggestion()
+        if systemAudioActive { showCaptureOverlay() } else { showIdleOverlay() }
+    }
+
+    private func logCopilot(outcome: MeetingCopilotSession.Outcome, ms: Int?) {
+        RunTimingLog.live().append(.init(
+            ts: ISO8601DateFormatter().string(from: Date()),
+            kind: "copilot", outcome: outcome.rawValue,
+            transcribeMs: 0, cleanMs: nil, insertMs: nil,
+            totalMs: ms ?? 0,
+            copilotQuestionToVisibleMs: ms,
+            copilotOutcome: outcome.rawValue))
     }
 
     private func finishCapture(_ message: String, result: String? = nil, needsAttention: Bool = false) {
@@ -1440,7 +1592,7 @@ final class AppState: ObservableObject {
             }
             if includeMicrophone, !checkMeetingMicrophone() { return }
             let source = includeMicrophone ? "your microphone and audio playing on your Mac" : "audio playing on your Mac"
-            guard confirmCapture(source: source) else { return }
+            guard confirmCapture(source: source, copilot: meetingCopilotEnabled) else { return }
             guard !captureBusy else {
                 status = "Something else is already recording. Stop it, then try again."
                 return
@@ -1455,7 +1607,10 @@ final class AppState: ObservableObject {
             assistant.stopSpeaking()
         }
         let stopping = systemAudioActive
-        if stopping { recordingStoppedAt = Date() }
+        if stopping {
+            recordingStoppedAt = Date()
+            stopMeetingCopilot()
+        }
         let captureOwner = UUID()
         if !stopping { combinedCaptureOwner = captureOwner }
         systemAudioChanging = true
@@ -1479,6 +1634,7 @@ final class AppState: ObservableObject {
                     if promptedMeeting != nil { scheduledMeetingTitle = meetingTitle }
                     status = includeMicrophone ? "Recording microphone and Mac audio…" : "Recording Mac audio…"
                     showCaptureOverlay()
+                    startMeetingCopilot()
                     if includeMicrophone {
                         let limit = min(3 * 60 * 60, promptedMeeting.map { max(0, $0.meeting.end.timeIntervalSinceNow) } ?? 3 * 60 * 60)
                         combinedCaptureLimit = Task { [weak self] in
@@ -1497,7 +1653,7 @@ final class AppState: ObservableObject {
     }
 
     private func handleSystemAudioError(_ error: Error) {
-        defer { recordingStartedAt = nil; recordingStoppedAt = nil }
+        defer { recordingStartedAt = nil; recordingStoppedAt = nil; stopMeetingCopilot() }
         releaseScheduledCapture()
         combinedCaptureLimit?.cancel()
         combinedCaptureLimit = nil
@@ -1565,10 +1721,13 @@ final class AppState: ObservableObject {
         return true
     }
 
-    private func confirmCapture(source: String) -> Bool {
+    private func confirmCapture(source: String, copilot: Bool = false) -> Bool {
         let alert = NSAlert()
         alert.messageText = "Start recording?"
         alert.informativeText = "br0 will record \(source). Confirm that everyone being recorded has consented."
+        if copilot {
+            alert.informativeText += "\n\nCopilot listens to the call on this Mac only and suggests replies on the notch. It never speaks or sends anything."
+        }
         if !speechAuthorized {
             alert.informativeText += "\n\nSpeech isn’t ready. Audio will stay in History until you set up speech and choose Retry."
         } else if keepCallAudio {
@@ -1586,6 +1745,10 @@ final class AppState: ObservableObject {
     private func processAudio(_ url: URL, kind: CaptureKind, owned: Bool,
                               target: TextInserter.Target? = nil, meetingTitle: String? = nil, revealQuestion: Bool = false,
                               voiceTurnID: UUID? = nil) {
+        let processStartedAt = Date()
+        let feedbackMsValue = stopRequestedAt.map { Int(Date().timeIntervalSince($0) * 1000) }
+        stopRequestedAt = nil
+        overlay().show("Transcribing on this Mac…", phase: .processing)
         let receiptFromCapture = recordingStartedAt.flatMap { start in
             recordingStoppedAt.flatMap { CaptureReceipt(startedAt: start, endedAt: $0) }
         }
@@ -1599,8 +1762,12 @@ final class AppState: ObservableObject {
             preparedRecording = recording
             if owned {
                 let receipts = CaptureReceiptStore(root: LocalStore.shared.root)
-                if let receiptFromCapture { try receipts.save(receiptFromCapture, for: recording) }
-                receipt = try receipts.load(for: recording)
+                if let receiptFromCapture {
+                    try receipts.save(receiptFromCapture, for: recording)
+                    receipt = receiptFromCapture
+                } else {
+                    receipt = try receipts.load(for: recording)
+                }
             } else { receipt = nil }
         } catch {
             refreshHistory()
@@ -1637,6 +1804,9 @@ final class AppState: ObservableObject {
             var cleanMs: Int? = nil
             var insertMs: Int? = nil
             var rejectedEditFlag: Bool? = nil
+            var prepareMsValue: Int? = nil
+            var saveMsValue: Int? = nil
+            var saveFailed = false
             var outcome = "failed"
             defer {
                 if transcriptionTaskID == processingID {
@@ -1663,7 +1833,8 @@ final class AppState: ObservableObject {
                     kind: kind.rawValue, outcome: outcome,
                     transcribeMs: transcribeMs, cleanMs: cleanMs, insertMs: insertMs,
                     totalMs: Int(Date().timeIntervalSince(startedAt) * 1000),
-                    rejectedEdit: rejectedEditFlag))
+                    rejectedEdit: rejectedEditFlag,
+                    prepareMs: prepareMsValue, saveMs: saveMsValue, feedbackMs: feedbackMsValue))
             }
             do {
                 if kind.isMeeting, owned, let checkpoint = try meetingCheckpoints.load(for: recording) {
@@ -1682,6 +1853,7 @@ final class AppState: ObservableObject {
                         self.partialTranscript = String(text.suffix(360))
                     })
                 transcribeMs = Int(Date().timeIntervalSince(transcribeStartedAt) * 1000)
+                prepareMsValue = Int(transcribeStartedAt.timeIntervalSince(processStartedAt) * 1000)
                 if let voiceTurnID {
                     guard !Task.isCancelled, voiceConversation.isActive,
                           voiceConversation.turnID == voiceTurnID, voiceProcessingTurnID == voiceTurnID else { return }
@@ -1753,11 +1925,14 @@ final class AppState: ObservableObject {
                     lastOutput = output
                     recentCapture = .init(kind: .dictation, content: output)
                     let text = "# Transcript\n\n\(captureHeader)\(raw)\n\n## Output (\(mode.label))\n\n\(output)\n"
-                    try LocalStore.shared.save(name: "transcript-\(UUID().uuidString).md", content: text)
                     let insertStartedAt = Date()
                     let inserted = inserter.insert(output: output, into: target)
                     insertMs = Int(Date().timeIntervalSince(insertStartedAt) * 1000)
                     outcome = inserted ? "inserted" : (inserter.lastInsertionOutcome == .noFieldFocused ? "noField" : "refused")
+                    let saveStartedAt = Date()
+                    do { try LocalStore.shared.save(name: "transcript-\(UUID().uuidString).md", content: text) }
+                    catch { saveFailed = true }
+                    saveMsValue = Int(Date().timeIntervalSince(saveStartedAt) * 1000)
                     let insertionStatus: String
                     if inserted {
                         insertionStatus = inserter.lastInsertionUsedPaste ? "Paste requested at your cursor" : "Inserted at your cursor"
@@ -1766,9 +1941,9 @@ final class AppState: ObservableObject {
                     } else {
                         insertionStatus = "Transcript ready. Insertion was refused here; review it, then copy."
                     }
-                    finishCapture(insertionStatus, result: output)
+                    finishCapture(saveFailed ? insertionStatus + " Transcript save failed; audio kept in History to retry." : insertionStatus, result: output)
                 }
-                if owned {
+                if owned && !saveFailed {
                     do {
                         try FileManager.default.removeItem(at: recording)
                         try CaptureReceiptStore(root: LocalStore.shared.root).remove(for: recording)
@@ -1830,7 +2005,11 @@ final class AppState: ObservableObject {
     func refreshHistory() {
         history = LocalStore.shared.entries()
         recoveryFiles = LocalStore.shared.recoveryEntries()
-        followUps = SQLiteStore.shared.listActions()
+        do { followUps = try SQLiteStore.shared.listActionsChecked() }
+        catch {
+            followUps = []
+            status = "Follow-ups unavailable (\(error.localizedDescription)). Your saved items are unchanged."
+        }
     }
 
     func openRecall() {
@@ -1989,6 +2168,7 @@ final class AppState: ObservableObject {
             pendingActions = []
             speechVocabulary = ""
             assistant.resetAfterDeletion()
+            messagingCarry.session = MessagingSession()
             meetingSchedule = try MeetingSchedule(fileURL: LocalStore.shared.root
                 .appendingPathComponent("MeetingAssist", isDirectory: true).appendingPathComponent("schedule.json"))
             armedMeetingIDs = []
@@ -2029,6 +2209,12 @@ final class AppState: ObservableObject {
     func copyText(_ text: String) {
         guard !text.isEmpty else { return }
         status = ClipboardSnapshot.copyText(text) ? "Copied to clipboard" : "Couldn’t copy safely. Select the text to copy it."
+    }
+
+    /// Strict chosen-window insert for messaging drafts. The caller supplies the
+    /// frozen target and its identity check; dictation keeps its own path.
+    func insertStrict(_ text: String, into target: TextInserter.Target, isValid: @escaping @MainActor () -> Bool) -> Bool {
+        inserter.insertStrict(output: text, into: target, isValid: isValid)
     }
 
     func prepareDraft(for item: ActionItem) {
@@ -2336,6 +2522,7 @@ final class AppState: ObservableObject {
                             ? "Recording your microphone and Mac audio for \(request.meeting.title). Stop anytime."
                             : "Recording Mac audio for \(request.meeting.title). Your microphone is not included. Stop anytime."
                         showCaptureOverlay()
+                        startMeetingCopilot()
                         let remaining = max(0, min(MeetingSchedule.maximumCaptureDuration, request.meeting.end.timeIntervalSinceNow))
                         scheduledHardStop = Task { [weak self] in
                             do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
@@ -2515,7 +2702,7 @@ final class TextInserter {
     func captureTarget() -> Target? {
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-              let element = focusedElement(), !isSecure(element) else { return nil }
+              let element = Self.focusedElement(), !Self.isSecure(element) else { return nil }
         var pid: pid_t = 0
         guard AXUIElementGetPid(element, &pid) == .success, pid == app.processIdentifier else { return nil }
         return Target(pid: pid, element: element, selection: readSelection(in: element))
@@ -2541,12 +2728,40 @@ final class TextInserter {
         var settable = DarwinBoolean(false)
         let queried = AXUIElementIsAttributeSettable(target.element, kAXSelectedTextAttribute as CFString, &settable)
         guard Self.permitsPaste(after: result, selectedTextIsSettable: queried == .success ? settable.boolValue : nil),
-              isTextEntry(target.element) else {
+              Self.isTextEntry(target.element) else {
             lastInsertionOutcome = .refused
             return false
         }
         let pasted = pasteFallback.insert(output, pid: target.pid) { [self] in
-            isCurrentTarget(target) && isTextEntry(target.element)
+            isCurrentTarget(target) && Self.isTextEntry(target.element)
+        }
+        lastInsertionUsedPaste = pasted
+        lastInsertionOutcome = pasted ? .pasteRequested : .refused
+        return pasted
+    }
+
+    /// Chosen-window messaging insert. Never re-resolves to a newly focused field;
+    /// the caller supplies the exact verified target and a live validity check.
+    func insertStrict(output: String, into target: Target, isValid: @escaping @MainActor () -> Bool) -> Bool {
+        lastInsertionUsedPaste = false
+        guard !output.isEmpty, target.pid > 0, isValid(), Self.isTextEntry(target.element) else {
+            lastInsertionOutcome = .refused
+            return false
+        }
+        let result = AXUIElementSetAttributeValue(target.element, kAXSelectedTextAttribute as CFString, output as CFString)
+        if result == .success {
+            lastInsertionOutcome = .inserted
+            return true
+        }
+        var settable = DarwinBoolean(false)
+        let queried = AXUIElementIsAttributeSettable(target.element, kAXSelectedTextAttribute as CFString, &settable)
+        guard Self.permitsPaste(after: result, selectedTextIsSettable: queried == .success ? settable.boolValue : nil),
+              isValid() else {
+            lastInsertionOutcome = .refused
+            return false
+        }
+        let pasted = pasteFallback.insert(output, pid: target.pid) {
+            isValid() && Self.isTextEntry(target.element)
         }
         lastInsertionUsedPaste = pasted
         lastInsertionOutcome = pasted ? .pasteRequested : .refused
@@ -2568,7 +2783,7 @@ final class TextInserter {
         }
     }
 
-    private func isTextEntry(_ element: AXUIElement) -> Bool {
+    static func isTextEntry(_ element: AXUIElement) -> Bool {
         var role: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success,
               let role = role as? String,
@@ -2605,7 +2820,7 @@ final class TextInserter {
         return (app.localizedName ?? "Selected text", text)
     }
 
-    private func focusedElement() -> AXUIElement? {
+    static func focusedElement() -> AXUIElement? {
         var value: CFTypeRef?
         let system = AXUIElementCreateSystemWide()
         guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value) == .success,
@@ -2613,7 +2828,7 @@ final class TextInserter {
         return (value as! AXUIElement)
     }
 
-    private func isSecure(_ element: AXUIElement) -> Bool {
+    static func isSecure(_ element: AXUIElement) -> Bool {
         var current = element
         for _ in 0..<8 {
             var value: CFTypeRef?

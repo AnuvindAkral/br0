@@ -14,11 +14,20 @@ enum AmbientWatchPolicy {
         "password", "verification code", "one-time code", "2fa", "two-factor",
     ]
 
-    static func isSensitive(bundleID: String?, title: String?) -> Bool {
+    static let blocklistKey = "MessagingBlockedBundles"
+
+    static func userBlockedBundles(in defaults: UserDefaults = .standard) -> [String] {
+        (defaults.array(forKey: blocklistKey) as? [String] ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { !$0.isEmpty }
+    }
+
+    static func isSensitive(bundleID: String?, title: String?, defaults: UserDefaults = .standard) -> Bool {
         let bundle = (bundleID ?? "").lowercased()
         let windowTitle = (title ?? "").lowercased()
         return sensitiveBundleFragments.contains { bundle.contains($0) }
             || sensitiveTitleWords.contains { windowTitle.contains($0) }
+            || userBlockedBundles(in: defaults).contains { bundle.contains($0) }
     }
 
     /// 5s while changes keep arriving, backing off to a 30s ceiling when the
@@ -70,11 +79,12 @@ struct AmbientWatchAuditLog {
               var text = String(data: data, encoding: .utf8) else { return }
         text += "\n"
         if let handle = try? FileHandle(forWritingTo: file) {
-            defer { try? handle.close() }
             _ = try? handle.seekToEnd()
             try? handle.write(contentsOf: Data(text.utf8))
+            try? handle.close()
         } else {
             try? Data(text.utf8).write(to: file)
         }
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
 }

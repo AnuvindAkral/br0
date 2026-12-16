@@ -11,6 +11,18 @@ import Testing
         #expect(!AmbientWatchPolicy.isSensitive(bundleID: nil, title: nil))
     }
 
+    @Test func userBundleBlocklistRefusesThatWindow() throws {
+        let suite = "AmbientWatchPolicyTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(["com.example.bankapp", "  com.example.health  "], forKey: AmbientWatchPolicy.blocklistKey)
+        #expect(AmbientWatchPolicy.isSensitive(bundleID: "com.example.bankapp", title: "Home", defaults: defaults))
+        #expect(AmbientWatchPolicy.isSensitive(bundleID: "com.example.health.helper", title: "Home", defaults: defaults))
+        #expect(!AmbientWatchPolicy.isSensitive(bundleID: "com.example.chat", title: "Home", defaults: defaults))
+        // Other defaults instances are unaffected.
+        #expect(!AmbientWatchPolicy.isSensitive(bundleID: "com.example.bankapp", title: "Home", defaults: .standard))
+    }
+
     @Test func backoffGrowsAndCaps() {
         #expect(AmbientWatchPolicy.backoffInterval(unchangedPolls: 0) == 5)
         #expect(AmbientWatchPolicy.backoffInterval(unchangedPolls: 1) == 5)

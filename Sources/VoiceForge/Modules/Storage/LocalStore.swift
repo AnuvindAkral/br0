@@ -5,14 +5,17 @@ struct LocalStore {
     private var recovery: URL { root.appendingPathComponent("Recovery", isDirectory: true) }
     private var assistant: URL { root.appendingPathComponent("Assistant", isDirectory: true) }
     private var ownedDirectories: [URL] {
-        ["Recovery", "Recordings", "CaptureReceipts", "Assistant", "Library", "MeetingAssist", "MeetingCheckpoints", "Projects", "Clipboard"].map { root.appendingPathComponent($0, isDirectory: true) }
+        ["Recovery", "Recordings", "CaptureReceipts", "Assistant", "Library", "MeetingAssist", "MeetingCheckpoints", "Projects", "Clipboard", "RunTimings", "AmbientWatch"].map { root.appendingPathComponent($0, isDirectory: true) }
     }
     static let shared = LocalStore(root: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("SpeakEZ", isDirectory: true))
 
     func save(name: String, content: String) throws {
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try content.write(to: root.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+        let url = root.appendingPathComponent(name)
+        try content.write(to: url, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
     func entries() -> [URL] { list(root).filter { $0.pathExtension.lowercased() == "md" } }

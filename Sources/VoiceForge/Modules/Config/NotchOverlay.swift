@@ -11,7 +11,7 @@ final class NotchOverlay: NSObject {
     static let shoulderHeight: CGFloat = 10
     static let hoverDelay: Duration = .milliseconds(180)
     enum Phase: Equatable {
-        case idle, recording, processing, speaking, finished, attention
+        case idle, recording, processing, speaking, finished, attention, copilot
 
         fileprivate var title: String {
             switch self {
@@ -21,6 +21,7 @@ final class NotchOverlay: NSObject {
             case .speaking: "Speaking"
             case .finished: "Recording ready"
             case .attention: "Check br0"
+            case .copilot: "For you"
             }
         }
 
@@ -32,12 +33,13 @@ final class NotchOverlay: NSObject {
             case .speaking: "speaker.wave.2"
             case .finished: "checkmark"
             case .attention: "exclamationmark"
+            case .copilot: "text.bubble"
             }
         }
 
         @MainActor fileprivate var tint: Color {
             switch self {
-            case .idle, .finished, .processing, .speaking: NotchHubView.powder
+            case .idle, .finished, .processing, .speaking, .copilot: NotchHubView.powder
             case .recording: SaytuckTheme.recordingRed
             case .attention: Color(red: 1, green: 0.77, blue: 0.45)
             }
@@ -115,6 +117,13 @@ final class NotchOverlay: NSObject {
         updateExpansion(animated: !moved)
         queuePosition()
     }
+
+    func setCopilotArmed(_ armed: Bool) {
+        if model.copilotArmed != armed { model.copilotArmed = armed }
+        queuePosition()
+    }
+
+    var isPointerInsideNotch: Bool { pointerInside }
 
     func show(_ text: String, level: Float = 0) {
         show(text, phase: .recording, level: level)
@@ -509,7 +518,7 @@ final class NotchOverlay: NSObject {
             left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea,
             topInset: screen.safeAreaInsets.top, placement: placement, expanded: model.expanded,
             hub: phase == .idle, notification: showsNotification,
-            activeVoice: phase == .recording || phase == .processing || phase == .speaking
+            activeVoice: phase == .recording || phase == .processing || phase == .speaking || phase == .copilot
         )
         hoverTarget = geometry.hoverTarget
         updatePointerWatch()
@@ -857,6 +866,7 @@ private final class NotchModel: ObservableObject {
     let reader: NotchReader
     init(reader: NotchReader) { self.reader = reader }
     @Published var presentation = NotchPresentation(text: "", phase: .idle, primary: nil, secondary: nil)
+    @Published var copilotArmed = false
     @Published var level: Float = 0
     @Published var expanded = false
     @Published var pinned = false
@@ -925,7 +935,7 @@ private struct NotchContent: View {
     }
 
     @ViewBuilder private var controls: some View {
-        if presentation.phase == .recording || presentation.phase == .processing || presentation.phase == .speaking {
+        if presentation.phase == .recording || presentation.phase == .processing || presentation.phase == .speaking || presentation.phase == .copilot {
             voiceActivity
         } else if model.expanded && presentation.phase == .idle {
             if model.showsReader && model.hub.meetingPrompt == nil {
@@ -974,10 +984,20 @@ private struct NotchContent: View {
                    style: model.hub.look.orbStyle)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(presentation.phase == .recording ? "Listening" : presentation.phase.title)
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                HStack(spacing: 6) {
+                    Text(presentation.phase == .recording ? "Listening" : presentation.phase.title)
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                    if model.copilotArmed && presentation.phase == .recording {
+                        Text("Copilot on")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(NotchHubView.powder)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .overlay(Capsule().stroke(NotchHubView.powder.opacity(0.35), lineWidth: 1))
+                            .accessibilityLabel("Meeting copilot is on")
+                    }
+                }
                 Text(presentation.text).font(.system(size: 11)).foregroundStyle(NotchHubView.powder)
-                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(presentation.phase == .copilot ? 1 : 2).frame(maxWidth: .infinity, alignment: .leading)
             }.accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             VStack(spacing: 4) {
@@ -1135,6 +1155,9 @@ extension NotchOverlay {
         case .recording:
             text = "Synthetic capture priority"
             primary = "Finish"
+        case .copilot:
+            text = "Synthetic suggested reply"
+            primary = "Say it your way"
         case .speaking:
             text = "Synthetic spoken reply; no audio is playing"
             primary = "Stop voice"

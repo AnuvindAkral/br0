@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "skipped",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.json",
+    "sha256": "6ebda00b341ac13aa7e602889ff4f756c59086164b4ef18ca48422e2480e05fb",
+    "bytes": 5373
+  },
+  "artifact": {
+    "path": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+    "sha256": "5086d882bbb549c9b50237c9a1f275c5bc1818a8ba2cd083046928b6b7c2a19b",
+    "bytes": 947196
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "skipped"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/chrome-unavailable",
+      "severity": "warning",
+      "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+      "subject": {
+        "artifact": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html"
+      },
+      "evidence": {
+        "executable": null
+      },
+      "supportedFixes": [
+        "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.finalize.json",
+    "summaryReceipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.finalize-summary.json",
+    "browserCheckReceipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1147,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

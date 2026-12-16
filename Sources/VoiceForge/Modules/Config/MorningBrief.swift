@@ -189,6 +189,7 @@ final class MorningBriefController: NSObject, NSWindowDelegate {
         panel.becomesKeyOnlyIfNeeded = true
         panel.worksWhenModal = false
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenNone, .ignoresCycle]
+        panel.sharingType = .none
         panel.animationBehavior = .none
         panel.isExcludedFromWindowsMenu = true
         return panel

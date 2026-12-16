@@ -60,6 +60,7 @@ final class CompanionPanelController: NSObject, NSWindowDelegate {
         panel.worksWhenModal = false
         panel.isExcludedFromWindowsMenu = true
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenNone, .ignoresCycle]
+        panel.sharingType = .none
         panel.animationBehavior = .none
 
         let content = CompanionHostingView(rootView: CompanionPanelContent { [weak self] action in

@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "br0: proposed local product architecture",
+    "output": "docs/design/br0-product-2026-11-30/architecture.html",
+    "locale": "en",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "surface",
+      "type": "frontend",
+      "label": "Wing + workspace",
+      "sublabel": "Type / Talk / Guide / Today",
+      "explanation": "A native surface requests context. An enabled field, an explicit recording, or a selected file supplies input. The notch reflects state; the workspace holds longer review. Presentation privacy suppresses private previews and unsolicited cursor or voice output. Screen-share exclusion is adapter-specific and must be verified."
+    },
+    {
+      "id": "gate",
+      "type": "security",
+      "label": "Context gate",
+      "sublabel": "Permission + scope + exclusions",
+      "explanation": "Check macOS access, app exclusions and sensitive-field rules before capture. Screen text and imported files are untrusted data. They cannot authorize tool calls."
+    },
+    {
+      "id": "router",
+      "type": "backend",
+      "label": "Task coordinator",
+      "sublabel": "Cancel / prioritize / recover",
+      "explanation": "Use one task ID and state stream. Recording takes priority over predictions. Cancel stale work and journal recoverable tasks. New cross-feature coordination is proposed."
+    },
+    {
+      "id": "model",
+      "type": "backend",
+      "label": "Local model workers",
+      "sublabel": "Speech / language / embeddings",
+      "explanation": "Speech produces timestamped segments. A local language model drafts summaries and optional completions. Embeddings are optional; lexical search works first. No cloud model fallback."
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "Deterministic tools",
+      "sublabel": "Calendar / snippets / media",
+      "explanation": "Local calendar data, saved-answer matching, clipboard, search and supported media commands avoid language-model calls. Join links still open an external meeting service."
+    },
+    {
+      "id": "review",
+      "type": "frontend",
+      "label": "Review the result",
+      "sublabel": "Citations + edit + uncertainty",
+      "explanation": "Transient results return to the appropriate surface: inline text, live transcript or a compact review. Saving facts and executing consequential actions are separate choices."
+    },
+    {
+      "id": "action",
+      "type": "backend",
+      "label": "Checked app actions",
+      "sublabel": "Recheck target / act / verify",
+      "explanation": "Insert into a compatible focused field; invoke supported OS APIs; guide supported apps. Revalidate the target and observe the result. Sending, submitting and uploading need a separate decision."
+    },
+    {
+      "id": "memory",
+      "type": "database",
+      "label": "Local memory",
+      "sublabel": "Source + time + retention",
+      "explanation": "Proposed canonical records with source IDs and revision history. Separate confirmed facts, tentative commitments and optional writing examples. Full-text index first; vectors remain a derived index. Secrets use Keychain. Encryption is implementation work."
+    }
+  ],
+  "connections": [
+    {
+      "id": "surface-gate",
+      "from": "surface",
+      "to": "gate",
+      "label": "request context"
+    },
+    {
+      "id": "gate-router",
+      "from": "gate",
+      "to": "router",
+      "label": "allowed context"
+    },
+    {
+      "id": "router-model",
+      "from": "router",
+      "to": "model",
+      "label": "model task"
+    },
+    {
+      "id": "router-tools",
+      "from": "router",
+      "to": "tools",
+      "label": "exact task"
+    },
+    {
+      "id": "model-review",
+      "from": "model",
+      "to": "review",
+      "label": "draft + sources"
+    },
+    {
+      "id": "tools-review",
+      "from": "tools",
+      "to": "review",
+      "label": "result"
+    },
+    {
+      "id": "review-action",
+      "from": "review",
+      "to": "action",
+      "label": "accepted action"
+    },
+    {
+      "id": "action-surface",
+      "from": "action",
+      "to": "surface",
+      "label": "verified result"
+    },
+    {
+      "id": "review-memory",
+      "from": "review",
+      "to": "memory",
+      "label": "choose to keep"
+    },
+    {
+      "id": "memory-router",
+      "from": "memory",
+      "to": "router",
+      "label": "relevant records"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Local by construction",
+      "items": [
+        "Inference and product memory stay on the Mac.",
+        "A downloaded model must be ready before offline AI use.",
+        "Online calendar sync, meeting links or mail remain external services."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "One reusable record",
+      "items": [
+        "A meeting segment can support a draft, reminder or saved answer.",
+        "Every derived fact retains its source and last-confirmed date.",
+        "Edits and deletion invalidate dependent derived records."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Scope and readiness",
+      "items": [
+        "This is the target design; existing and planned features are separated in the product board.",
+        "Typing compatibility, live diarization and broader guidance need tested adapters.",
+        "Private previews need sharing-mode verification; invisibility is not guaranteed."
+      ]
+    }
+  ]
+}

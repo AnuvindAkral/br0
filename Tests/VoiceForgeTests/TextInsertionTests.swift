@@ -30,6 +30,42 @@ import Testing
         #expect(TextInserter.resolveTarget(original: nil, current: nil) == nil)
     }
 
+    @Test func strictInsertRefusesEmptyOutputInvalidPIDAndFailedValidity() {
+        let inserter = TextInserter()
+        let element = AXUIElementCreateSystemWide()
+        let target = TextInserter.Target(pid: 42, element: element, selection: nil)
+        let empty = inserter.insertStrict(output: "", into: target, isValid: { true })
+        #expect(!empty)
+        #expect(inserter.lastInsertionOutcome == .refused)
+        let zero = TextInserter.Target(pid: 0, element: element, selection: nil)
+        let invalidPID = inserter.insertStrict(output: "Hello", into: zero, isValid: { true })
+        #expect(!invalidPID)
+        var checks = 0
+        let invalid = inserter.insertStrict(output: "Hello", into: target, isValid: {
+            checks += 1
+            return false
+        })
+        #expect(!invalid)
+        #expect(checks == 1)
+        #expect(!inserter.lastInsertionUsedPaste)
+        #expect(inserter.lastInsertionOutcome == .refused)
+    }
+
+    @Test func strictInsertRefusesSecureOrNonTextTargetsBeforeWriting() {
+        let inserter = TextInserter()
+        let target = TextInserter.Target(pid: 42, element: AXUIElementCreateSystemWide(), selection: nil)
+        #expect(!TextInserter.isTextEntry(AXUIElementCreateSystemWide()))
+        var checks = 0
+        let result = inserter.insertStrict(output: "Hello", into: target, isValid: {
+            checks += 1
+            return true
+        })
+        #expect(!result)
+        #expect(checks == 1)
+        #expect(!inserter.lastInsertionUsedPaste)
+        #expect(inserter.lastInsertionOutcome == .refused)
+    }
+
     @Test func onlyUnsupportedWritesPermitFallback() {
         #expect(TextInserter.permitsPaste(after: .attributeUnsupported))
         #expect(TextInserter.permitsPaste(after: .notImplemented))

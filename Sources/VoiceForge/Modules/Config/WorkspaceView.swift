@@ -504,6 +504,15 @@ struct SaytuckMainWindow: View {
                         Text("br0 asks again before each recording. Keep br0 open for reminders.")
                             .font(.caption).foregroundStyle(SaytuckTheme.secondary)
                     }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Meeting copilot", isOn: $state.meetingCopilotEnabled)
+                            .toggleStyle(.checkbox)
+                        Text("During a Mac audio recording, suggests a reply on the notch from the call on this Mac only. Nothing is spoken or sent. Microphone-only meetings stay unaffected.")
+                            .font(.caption).foregroundStyle(SaytuckTheme.secondary)
+                        TextField("Your name in meetings (optional)", text: $state.copilotUserName)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("Your name in meetings")
+                    }
                 }
             }
 

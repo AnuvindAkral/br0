@@ -28,6 +28,18 @@ enum TeachingActionPolicy {
     }
 }
 
+extension Notification.Name {
+    static let br0EmergencyStop = Notification.Name("br0.emergencyStop")
+}
+
+/// Immutable identity of the one window the user chose for a messaging session.
+struct ChosenMessagingScope: Equatable, Sendable {
+    let processID: pid_t
+    let windowID: CGWindowID
+    let bundleID: String?
+    let launchDate: Date?
+}
+
 @MainActor
 final class TeachingDesktop: ObservableObject {
     struct Control: Identifiable {
@@ -59,14 +71,127 @@ final class TeachingDesktop: ObservableObject {
     private var operation: Task<Void, Never>?
     private var operationID: UUID?
     private var openingChatGPT: UUID?
-    private var highlightPanel: NSPanel?
     private var highlightDismissal: Task<Void, Never>?
     private var highlightRevision: Int?
     let companionCursor = CompanionCursorController()
+    nonisolated(unsafe) private var emergencyStopObserver: NSObjectProtocol?
+
+    init() {
+        emergencyStopObserver = NotificationCenter.default.addObserver(
+            forName: .br0EmergencyStop, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.stopWatching(reason: "Watching stopped.")
+                self?.companionCursor.hide()
+            }
+        }
+    }
+
+    deinit {
+        if let emergencyStopObserver {
+            NotificationCenter.default.removeObserver(emergencyStopObserver)
+        }
+    }
 
     var canObserve: Bool { scope != nil && filter != nil }
     var supportsControls: Bool { scope?.bundleID != nil && scope?.bundleID != "com.speakez.app" }
     var selectedControl: Control? { controls.first { $0.id == selectedControlID } }
+    var messagingScope: ChosenMessagingScope? {
+        guard let scope else { return nil }
+        return ChosenMessagingScope(processID: scope.processID, windowID: scope.windowID,
+                                    bundleID: scope.bundleID, launchDate: scope.launchDate)
+    }
+
+    nonisolated static let insertRefusedCopy = "Dictation goes to the field you focus now. That field is not in the window you chose for this chat. Focus that chat field, or pick a new window."
+
+    func currentWindowTitle() throws -> String? {
+        guard let scope else { throw DesktopError.chooseWindow }
+        return try windowMetadata(scope).title
+    }
+
+    /// Fresh OCR header read from the chosen window immediately before an
+    /// insert. Requires the window identity to still match the frozen scope.
+    func freshMessagingHeader() async throws -> String? {
+        guard let scope else { throw DesktopError.chooseWindow }
+        _ = try windowMetadata(scope)
+        guard filter != nil else { return nil }
+        var material: GuideSource?
+        do { material = try await snapshot() }
+        catch GuideSourceError.empty { material = nil }
+        try Task.checkCancellation()
+        let title = (try? windowMetadata(scope).title) ?? material?.windowTitle
+        if let material, let header = MessagingReader.headerText(windowTitle: title, lines: material.lines) {
+            return header
+        }
+        return title.flatMap { MessagingReader.headerText(windowTitle: $0, lines: []) }
+    }
+
+    /// Adds a bounded accessibility text supplement to the OCR snapshot of the
+    /// chosen window and stores the merged source as the latest reading.
+    func prepareMessagingSource(_ material: GuideSource) async throws -> GuideSource {
+        guard let scope else { throw DesktopError.chooseWindow }
+        _ = try windowMetadata(scope)
+        var axLines: [GuideLine] = []
+        if AXIsProcessTrusted(), let (_, window) = try? selectedAXWindow() {
+            axLines = MessagingReader.accessibilityLines(from: window)
+        }
+        try Task.checkCancellation()
+        _ = try windowMetadata(scope)
+        let merged = MessagingReader.merge(ocr: material, ax: axLines, limit: GuideSource.excerptLimit)
+        latest = merged
+        lastChecked = Date()
+        return merged
+    }
+
+    /// Strict chosen-window target for messaging insert. The focused field must
+    /// belong to the chosen process and the chosen window, and must accept text.
+    func strictMessagingTarget(expected: ChosenMessagingScope) throws -> TextInserter.Target {
+        let element = try verifiedStrictMessagingElement(expected: expected)
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success else { throw DesktopError.insertRefused }
+        return TextInserter.Target(pid: pid, element: element, selection: nil)
+    }
+
+    func isStrictMessagingTargetCurrent(expected: ChosenMessagingScope, element: AXUIElement) -> Bool {
+        guard let current = try? verifiedStrictMessagingElement(expected: expected) else { return false }
+        return CFEqual(current, element)
+    }
+
+    private func verifiedStrictMessagingElement(expected: ChosenMessagingScope) throws -> AXUIElement {
+        guard AXIsProcessTrusted() else { throw DesktopError.accessibilityRequired }
+        guard let scope, let messaging = messagingScope, messaging == expected else { throw DesktopError.windowChanged }
+        let metadata = try windowMetadata(scope)
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == scope.processID,
+              let app = NSRunningApplication(processIdentifier: scope.processID), !app.isTerminated,
+              let element = TextInserter.focusedElement() else { throw DesktopError.insertRefused }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, pid == scope.processID,
+              !TextInserter.isSecure(element), TextInserter.isTextEntry(element),
+              let windowElement = axWindow(containing: element),
+              let title = metadata.title, !title.isEmpty,
+              attribute(windowElement, kAXTitleAttribute) as? String == title,
+              let frame = frame(of: windowElement),
+              abs(frame.minX - metadata.frame.minX) < 3, abs(frame.minY - metadata.frame.minY) < 3,
+              abs(frame.width - metadata.frame.width) < 3, abs(frame.height - metadata.frame.height) < 3 else {
+            throw DesktopError.insertRefused
+        }
+        return element
+    }
+
+    private func axWindow(containing element: AXUIElement) -> AXUIElement? {
+        if let raw = attribute(element, kAXWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+            return (raw as! AXUIElement)
+        }
+        var current = element
+        for _ in 0..<12 {
+            let role = attribute(current, kAXRoleAttribute) as? String
+            if role == kAXWindowRole { return current }
+            guard let parent = attribute(current, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+            let next = parent as! AXUIElement
+            if CFEqual(next, current) { break }
+            current = next
+        }
+        return nil
+    }
 
     func chooseApplication() {
         stopWatching()
@@ -257,7 +382,6 @@ final class TeachingDesktop: ObservableObject {
         companionCursor.hide()
         highlightDismissal?.cancel(); highlightDismissal = nil
         highlightRevision = nil
-        highlightPanel?.orderOut(nil); highlightPanel?.contentView = nil; highlightPanel = nil
     }
 
     func press(_ id: UUID) {
@@ -459,7 +583,7 @@ final class TeachingDesktop: ObservableObject {
     }
 
     private enum DesktopError: LocalizedError {
-        case chooseWindow, accessibilityRequired, windowChanged, ambiguousWindow, controlChanged, pressFailed
+        case chooseWindow, accessibilityRequired, windowChanged, ambiguousWindow, controlChanged, pressFailed, insertRefused
 
         var errorDescription: String? {
             switch self {
@@ -469,6 +593,7 @@ final class TeachingDesktop: ObservableObject {
             case .ambiguousWindow: "The chosen window couldn’t be matched to its accessible controls. Use the control directly, then check the window again."
             case .controlChanged: "That control changed. Read the controls again and choose the current one."
             case .pressFailed: "macOS couldn’t press that control. Use it directly, then check the window again."
+            case .insertRefused: TeachingDesktop.insertRefusedCopy
             }
         }
     }

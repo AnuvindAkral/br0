@@ -315,7 +315,7 @@ Intelligence and explains the change.
 1. Open **Dictation**. Enable **Microphone** and set up **Speech Model**. **Download Model** retrieves the selected language asset from Apple when needed.
 2. Choose **Verbatim** to keep the recognized text or **Clean** for light editing. Choose a speech language in **Settings** if needed.
 3. Click **Start Dictation**, speak a sentence, then click **Stop Dictation**. Compare the output with the original transcript and copy it.
-4. For hands-free insertion, enable **Voice shortcuts** and **Accessibility**, focus a supported text field in another app, then hold **Right Control** to speak and release to transcribe. If br0 cannot verify the original field, copy the result from the workspace or notch.
+4. For hands-free insertion, enable **Voice shortcuts** and **Accessibility**, focus a supported text field in another app, then hold **Right Control** to speak and release to transcribe. Words land in the field focused when you release. If no supported field is focused then, copy the result from the workspace or notch.
 
 With **Also use Command for dictation** on, tap the same **Command** key twice
 to start and once to finish. You can also hold Command for two seconds and

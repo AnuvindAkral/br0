@@ -13,6 +13,11 @@ struct RunTimingLog {
         var insertMs: Int?
         var totalMs: Int
         var rejectedEdit: Bool? = nil
+        var prepareMs: Int? = nil
+        var saveMs: Int? = nil
+        var feedbackMs: Int? = nil
+        var copilotQuestionToVisibleMs: Int? = nil
+        var copilotOutcome: String? = nil
     }
 
     let root: URL
@@ -36,11 +41,12 @@ struct RunTimingLog {
               var line = String(data: data, encoding: .utf8) else { return }
         line += "\n"
         if let handle = try? FileHandle(forWritingTo: fileURL) {
-            defer { try? handle.close() }
             _ = try? handle.seekToEnd()
             try? handle.write(contentsOf: Data(line.utf8))
+            try? handle.close()
         } else {
             try? Data(line.utf8).write(to: fileURL)
         }
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
 }

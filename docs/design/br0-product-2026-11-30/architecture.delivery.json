@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8d593e2b-4400-46f7-a4a9-7e45af803e4f",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.json",
+  "output": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+  "specification": {
+    "sha256": "9614767b017cc18fc7c5afa709451a30f7b820dc5576fdcb869ab724d0219697",
+    "bytes": 5917
+  },
+  "artifact": {
+    "sha256": "cc59b8edf3a3240275b7680bdf55814b14e7e434ead9b633ff61526671bebce5",
+    "bytes": 947264
+  }
+}

@@ -11,6 +11,7 @@ final class AudioCapture {
     private var url: URL?
 
     var onLevel: ((Float) -> Void)?
+    var onBuffer: (@Sendable (AVAudioPCMBuffer) -> Void)?
 
     func start() throws {
         guard engine == nil else { throw AudioCaptureError.alreadyRecording }
@@ -44,6 +45,7 @@ final class AudioCapture {
 
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable [weak self] buffer, _ in
             recordingFile.write(buffer)
+            self?.onBuffer?(buffer)
             let frameLength = Int(buffer.frameLength)
             if let channel = buffer.floatChannelData?[0], frameLength > 0 {
                 var rms: Float = 0

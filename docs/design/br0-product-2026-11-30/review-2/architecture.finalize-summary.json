@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.json",
+    "sha256": "a1b911c9b84640dbd02094114a96728e0abbcc923ae0d2e325cfe201c1615e05",
+    "bytes": 5527
+  },
+  "artifact": {
+    "path": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+    "sha256": "3a8b10eabd143ffedd9ae8736a0fe427a2a5189283d8f2d55f37fa4a0a0c8802",
+    "bytes": 947350
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.23.5, libuv 1.53.0, darwin; pid=17861, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2/architecture.finalize.json",
+    "summaryReceipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2/architecture.finalize-summary.json",
+    "browserCheckReceipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2/architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1428,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

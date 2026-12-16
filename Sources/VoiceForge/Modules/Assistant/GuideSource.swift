@@ -5,6 +5,18 @@ import PDFKit
 import UniformTypeIdentifiers
 import Vision
 
+enum GuideLineSource: String, Equatable, Sendable {
+    case ocr, ax, plain
+}
+
+/// One recognised line with optional Vision-normalised bounding box
+/// (origin bottom-left, 0...1 relative to the captured window image).
+struct GuideLine: Equatable, Sendable {
+    let text: String
+    let boundingBox: CGRect?
+    let source: GuideLineSource
+}
+
 struct GuideSource: Sendable {
     static let excerptLimit = 6_000
     static let textLimit = 240_000
@@ -17,6 +29,8 @@ struct GuideSource: Sendable {
     var windowProcessID: pid_t? = nil
     var capturedWindow = false
     var coverage: String? = nil
+    var lines: [GuideLine] = []
+    var windowTitle: String? = nil
 
     static func load(_ url: URL) throws -> GuideSource {
         let accessing = url.startAccessingSecurityScopedResource()
@@ -26,6 +40,7 @@ struct GuideSource: Sendable {
         let type = UTType(filenameExtension: url.pathExtension)
         let text: String
         var coverage: String?
+        var recognized: [GuideLine] = []
         if type?.conforms(to: .pdf) == true {
             guard size <= 25_000_000, let pdf = PDFDocument(url: url), !pdf.isLocked else { throw GuideSourceError.unreadable }
             var pages: [String] = []
@@ -54,7 +69,8 @@ struct GuideSource: Sendable {
                     kCGImageSourceCreateThumbnailWithTransform: true,
                     kCGImageSourceThumbnailMaxPixelSize: 2_400,
                   ] as CFDictionary) else { throw GuideSourceError.unreadable }
-            text = try recognizedText(in: image)
+            recognized = try recognizedLines(in: image)
+            text = recognized.map(\.text).joined(separator: "\n")
             if CGImageSourceGetCount(source) > 1 {
                 coverage = "Read the first image of \(CGImageSourceGetCount(source)). Open the other images separately."
             }
@@ -66,21 +82,41 @@ struct GuideSource: Sendable {
         let readable = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !readable.isEmpty else { throw GuideSourceError.empty }
         guard readable.count <= textLimit else { throw GuideSourceError.tooLong }
-        return GuideSource(label: url.lastPathComponent, text: readable, coverage: coverage)
+        return GuideSource(label: url.lastPathComponent, text: readable, coverage: coverage, lines: recognized)
     }
 
-    static func recognizedText(in image: CGImage) throws -> String {
+    static func recognizedLines(in image: CGImage) throws -> [GuideLine] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         try VNImageRequestHandler(cgImage: image).perform([request])
-        let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-        guard !text.isEmpty else { throw GuideSourceError.empty }
-        return String(text.prefix(textLimit))
+        let observations = (request.results ?? []).sorted { lhs, rhs in
+            if abs(lhs.boundingBox.midY - rhs.boundingBox.midY) > 0.01 {
+                return lhs.boundingBox.midY > rhs.boundingBox.midY
+            }
+            return lhs.boundingBox.minX < rhs.boundingBox.minX
+        }
+        var lines: [GuideLine] = []
+        var total = 0
+        for observation in observations {
+            guard let raw = observation.topCandidates(1).first?.string else { continue }
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            guard total + text.count + 1 <= textLimit, lines.count < 300 else { break }
+            total += text.count + 1
+            lines.append(GuideLine(text: text, boundingBox: observation.boundingBox, source: .ocr))
+        }
+        guard !lines.isEmpty else { throw GuideSourceError.empty }
+        return lines
+    }
+
+    static func recognizedText(in image: CGImage) throws -> String {
+        let lines = try recognizedLines(in: image)
+        return String(lines.map(\.text).joined(separator: "\n").prefix(textLimit))
     }
 }
 
 enum GuideSourceError: LocalizedError {
-    case unreadable, empty, tooLong, pickerUnavailable, wrongSelection, invalidWindow
+    case unreadable, empty, tooLong, pickerUnavailable, wrongSelection, invalidWindow, sensitiveWindow
 
     var errorDescription: String? {
         switch self {
@@ -90,6 +126,7 @@ enum GuideSourceError: LocalizedError {
         case .pickerUnavailable: "Couldn’t open the macOS window picker. You can also open a screenshot or paste text."
         case .wrongSelection: "Choose one window in the macOS picker."
         case .invalidWindow: "Couldn’t read that window. Select it again or open a screenshot."
+        case .sensitiveWindow: "That window looks sensitive (password, banking, or verification). br0 will not read it. Choose a different window."
         }
     }
 }
@@ -162,6 +199,16 @@ final class GuideWindowPicker {
         }
         let scale = min(CGFloat(filter.pointPixelScale), 2_400 / max(rect.width, rect.height))
         guard scale.isFinite, scale > 0 else { throw GuideSourceError.invalidWindow }
+        // Refuse sensitive windows before any capture or OCR runs.
+        if #available(macOS 15.2, *), filter.includedWindows.count == 1,
+           let window = filter.includedWindows.first {
+            let bundleID = window.owningApplication
+                .flatMap { NSRunningApplication(processIdentifier: $0.processID)?.bundleIdentifier }
+            if AmbientWatchPolicy.isSensitive(bundleID: bundleID, title: window.title) {
+                AmbientWatchAuditLog.live().append(event: "watch_refused_sensitive", bundleID: bundleID)
+                throw GuideSourceError.sensitiveWindow
+            }
+        }
         let config = SCStreamConfiguration()
         config.width = max(2, Int((rect.width * scale).rounded(.down)))
         config.height = max(2, Int((rect.height * scale).rounded(.down)))
@@ -169,13 +216,16 @@ final class GuideWindowPicker {
         config.capturesAudio = false
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         try Task.checkCancellation()
-        let text = try await Task.detached(priority: .userInitiated) { try GuideSource.recognizedText(in: image) }.value
+        let lines = try await Task.detached(priority: .userInitiated) { try GuideSource.recognizedLines(in: image) }.value
         try Task.checkCancellation()
+        let text = String(lines.map(\.text).joined(separator: "\n").prefix(GuideSource.textLimit))
         if #available(macOS 15.2, *), filter.includedWindows.count == 1, let window = filter.includedWindows.first {
             let app = window.owningApplication?.applicationName ?? "Selected window"
-            let label = window.title.flatMap { $0.isEmpty ? nil : "\(app) · \($0)" } ?? app
+            let title = window.title.flatMap { $0.isEmpty ? nil : $0 }
+            let label = title.map { "\(app) · \($0)" } ?? app
             return GuideSource(label: label, text: text, windowID: window.windowID,
-                               windowProcessID: window.owningApplication?.processID, capturedWindow: true)
+                               windowProcessID: window.owningApplication?.processID, capturedWindow: true,
+                               lines: lines, windowTitle: title)
         }
         return GuideSource(label: "Selected window", text: text, capturedWindow: true)
     }

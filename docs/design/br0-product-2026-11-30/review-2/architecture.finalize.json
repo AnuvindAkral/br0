@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-11-30T13:18:04.678Z",
+  "specification": {
+    "path": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.json",
+    "sha256": "a1b911c9b84640dbd02094114a96728e0abbcc923ae0d2e325cfe201c1615e05",
+    "bytes": 5527
+  },
+  "artifact": {
+    "path": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+    "sha256": "3a8b10eabd143ffedd9ae8736a0fe427a2a5189283d8f2d55f37fa4a0a0c8802",
+    "bytes": 947350
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/opt/homebrew/Cellar/node@22/22.23.5/bin/node",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.json",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "a1b911c9b84640dbd02094114a96728e0abbcc923ae0d2e325cfe201c1615e05",
+          "bytes": 5527
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 852,
+      "command": [
+        "/opt/homebrew/Cellar/node@22/22.23.5/bin/node",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.json",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "f858d355-50b9-4754-9cd1-ab9e9954add1",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.json",
+        "output": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+        "specification": {
+          "sha256": "a1b911c9b84640dbd02094114a96728e0abbcc923ae0d2e325cfe201c1615e05",
+          "bytes": 5527
+        },
+        "artifact": {
+          "sha256": "3a8b10eabd143ffedd9ae8736a0fe427a2a5189283d8f2d55f37fa4a0a0c8802",
+          "bytes": 947350
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 172,
+      "command": [
+        "/opt/homebrew/Cellar/node@22/22.23.5/bin/node",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+        "artifact": {
+          "sha256": "3a8b10eabd143ffedd9ae8736a0fe427a2a5189283d8f2d55f37fa4a0a0c8802",
+          "bytes": 947350
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 1,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 6.2,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 10,
+            "maxBends": 2,
+            "routesOverSuggestedBends": 0,
+            "maxStretch": 1.125,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 24,
+            "minInteriorSegmentPx": 384,
+            "shortSegmentCount": 0,
+            "shortEndpointSegmentCount": 0,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [
+              {
+                "left": {
+                  "id": "review-action",
+                  "from": "review",
+                  "to": "action",
+                  "label": "accepted action",
+                  "collectionIndex": 6,
+                  "artifactIndex": 7
+                },
+                "right": {
+                  "id": "memory-router",
+                  "from": "memory",
+                  "to": "router",
+                  "label": "relevant records",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "point": [
+                  266,
+                  604
+                ]
+              }
+            ],
+            "detours": []
+          },
+          "leadingSpace": {
+            "measured": true,
+            "emptyTopPx": 48,
+            "emptyTopRatio": 0.059,
+            "occupiedTop": 48,
+            "viewBoxTop": 0,
+            "canvasHeight": 816,
+            "typicalNodeHeight": 60,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "legacy-930",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "limit": "legacy",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": true,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "edge",
+              "id": "surface-gate",
+              "from": "surface",
+              "to": "gate"
+            },
+            "minimumSourceTextPx": 10,
+            "minimumProjectedTextPx": 10,
+            "semanticTextCount": 26
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "f858d355-50b9-4754-9cd1-ab9e9954add1"
+      }
+    },
+    "browser-check": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": 283,
+      "command": [
+        "/opt/homebrew/Cellar/node@22/22.23.5/bin/node",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/.agents/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+        "--json",
+        "--require-provenance",
+        "--out-dir",
+        "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "fail",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "f858d355-50b9-4754-9cd1-ab9e9954add1",
+        "artifact": {
+          "path": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html",
+          "sha256": "3a8b10eabd143ffedd9ae8736a0fe427a2a5189283d8f2d55f37fa4a0a0c8802",
+          "bytes": 947350
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/browser-check-runtime",
+            "severity": "error",
+            "message": "browser-check could not complete its Chrome inspection.",
+            "subject": {
+              "artifact": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html"
+            },
+            "evidence": {
+              "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.23.5, libuv 1.53.0, darwin; pid=17861, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+            },
+            "supportedFixes": [
+              "resolve the reported Chrome inspection error, then rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "fail",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "fail",
+          "viewports": []
+        },
+        "readability": {
+          "status": "fail",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "fail",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "directory": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2",
+          "receipt": "architecture.browser-check.json",
+          "files": []
+        },
+        "error": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.23.5, libuv 1.53.0, darwin; pid=17861, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/architecture.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v22.23.5, libuv 1.53.0, darwin; pid=17861, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2/architecture.finalize.json",
+    "summaryReceipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2/architecture.finalize-summary.json",
+    "browserCheckReceipt": "/Users/anuvindmac/Documents/DIY Setup/voiceforge/docs/design/br0-product-2026-11-30/review-2/architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-11-30T13:18:06.107Z",
+  "durationMs": 1428,
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "cache-unavailable"
+  }
+}

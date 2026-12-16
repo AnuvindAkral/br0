@@ -136,6 +136,10 @@ final class SystemAudioCapture {
     var onInterruption: (@MainActor (SystemAudioCaptureError) -> Void)?
     var onFinished: (@MainActor (URL) -> Void)?
     var onLevel: (@MainActor (Float) -> Void)?
+    /// Copilot tap. Delivered on the main actor after the file write, so a
+    /// copilot failure can never affect the recording. The buffer is retained
+    /// by the box until the hop completes.
+    var onCopilotBuffer: (@MainActor (MeetingCopilotBuffer) -> Void)?
 
     func start(includeMicrophone: Bool = false) async throws {
         guard case .idle = state else { throw SystemAudioCaptureError.busy }
@@ -174,17 +178,25 @@ final class SystemAudioCapture {
             Task { @MainActor in await self?.handleInterruption(sessionID: id) }
         }
         let output = SystemAudioOutput(url: directory.appendingPathComponent("system-\(id.uuidString)-mac.wav"),
-            preserveTiming: includeMicrophone, onFailure: interruption, onLevel: { [weak self] rms, uptime in
+            preserveTiming: includeMicrophone, source: .system,
+            onFailure: interruption, onLevel: { [weak self] rms, uptime in
                 Task { @MainActor [weak self] in
                     self?.receiveLevel(rms, source: .system, sessionID: id, observedAt: uptime)
                 }
+            }, onBuffer: { [weak self] buffer in
+                let box = MeetingCopilotBuffer(buffer: buffer, source: .system)
+                Task { @MainActor [weak self] in self?.onCopilotBuffer?(box) }
             })
         let microphone = includeMicrophone ? SystemAudioOutput(
             url: directory.appendingPathComponent("meeting-\(id.uuidString)-mic.wav"),
-            preserveTiming: true, onFailure: interruption, onLevel: { [weak self] rms, uptime in
+            preserveTiming: true, source: .microphone,
+            onFailure: interruption, onLevel: { [weak self] rms, uptime in
                 Task { @MainActor [weak self] in
                     self?.receiveLevel(rms, source: .microphone, sessionID: id, observedAt: uptime)
                 }
+            }, onBuffer: { [weak self] buffer in
+                let box = MeetingCopilotBuffer(buffer: buffer, source: .microphone)
+                Task { @MainActor [weak self] in self?.onCopilotBuffer?(box) }
             }) : nil
         let stream = SCStream(filter: filter, configuration: config, delegate: output)
         let session = Session(id: id, stream: stream, output: output, microphone: microphone)
@@ -309,12 +321,19 @@ final class SystemAudioCapture {
     }
 }
 
+struct MeetingCopilotBuffer: @unchecked Sendable {
+    let buffer: AVAudioPCMBuffer
+    let source: MeetingAudioLevelSession.Source
+}
+
 // ScreenCaptureKit delivers audio on queue. Delegate errors and finalization use that same queue.
 private final class SystemAudioOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let queue = DispatchQueue(label: "speakez.system-audio")
     private let url: URL
+    private let source: MeetingAudioLevelSession.Source
     private let onFailure: @Sendable () -> Void
     private let onLevel: @Sendable (Float, TimeInterval) -> Void
+    private let onBuffer: (@Sendable (AVAudioPCMBuffer) -> Void)?
     private var levelThrottle = MeetingAudioLevelThrottle()
     private let preserveTiming: Bool
     private var firstTime: CMTime?
@@ -324,12 +343,16 @@ private final class SystemAudioOutput: NSObject, SCStreamOutput, SCStreamDelegat
     private var failure: Error?
     private var finished = false
 
-    init(url: URL, preserveTiming: Bool, onFailure: @escaping @Sendable () -> Void,
-         onLevel: @escaping @Sendable (Float, TimeInterval) -> Void) {
+    init(url: URL, preserveTiming: Bool, source: MeetingAudioLevelSession.Source,
+         onFailure: @escaping @Sendable () -> Void,
+         onLevel: @escaping @Sendable (Float, TimeInterval) -> Void,
+         onBuffer: (@Sendable (AVAudioPCMBuffer) -> Void)? = nil) {
         self.url = url
         self.preserveTiming = preserveTiming
+        self.source = source
         self.onFailure = onFailure
         self.onLevel = onLevel
+        self.onBuffer = onBuffer
     }
 
     var currentFailure: Error? { queue.sync { failure } }
@@ -376,6 +399,7 @@ private final class SystemAudioOutput: NSObject, SCStreamOutput, SCStreamDelegat
             if levelThrottle.shouldEmit(at: uptime) {
                 onLevel(MeetingAudioLevel.rms(in: buffer), uptime)
             }
+            onBuffer?(buffer)
         } catch {
             recordFailure(error)
         }

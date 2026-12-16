@@ -11,9 +11,11 @@ final class SQLiteStore {
     static let shared = SQLiteStore()
 
     init(path: URL = LocalStore.shared.root.appendingPathComponent("speakez.db")) {
-        try? FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.deletingLastPathComponent().path)
         self.path = path
         open()
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
         createTables()
     }
 

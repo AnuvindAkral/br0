@@ -123,6 +123,7 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
     private let defaults: UserDefaults
     private let client: AssistantClient
     private let archive: AssistantArchive
+    private let localStore: LocalStore
     private let speech = AVSpeechSynthesizer()
     private var request: Task<Void, Never>?
     private var activeRequest: UUID?
@@ -142,14 +143,67 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
         didSet { defaults.set(learnFromEdits, forKey: "LearnFromEdits") }
     }
     @Published private(set) var habits = WritingHabits()
+    @Published private(set) var messagingStyle = MessagingStyleStore()
+    static let messagingStyleKey = "MessagingStyle"
+
     func forgetHabits() {
         habits = WritingHabits()
         defaults.removeObject(forKey: "WritingHabits")
+        messagingStyle = MessagingStyleStore()
+        defaults.removeObject(forKey: Self.messagingStyleKey)
     }
+
+    func resetMessagingStyle(for person: String) {
+        messagingStyle.reset(person: person)
+        persistMessagingStyle()
+    }
+
+    func forgetMessagingStyle() {
+        messagingStyle.resetAll()
+        defaults.removeObject(forKey: Self.messagingStyleKey)
+    }
+
+    func messagingGuidance(for person: String? = nil) -> String {
+        guard learnFromEdits else { return "" }
+        return messagingStyle.guidance(for: person)
+    }
+
+    /// Records a draft the user accepted unchanged, accepted after editing, or
+    /// kept. Raw text is never stored by the style aggregate.
+    func recordMessagingAcceptance(text: String, languageTag: ChatLanguageTag, confirmedPerson: String?) {
+        guard learnFromEdits else { return }
+        messagingStyle.observe(text: text, language: languageTag, confirmedPerson: confirmedPerson)
+        persistMessagingStyle()
+    }
+
+    /// Messaging prompts can use per-person guidance once the threshold is met,
+    /// while other drafting keeps the global aggregate.
+    func messagingWritingPreferences(for person: String?) -> String {
+        let explicit = String(writingPreferences.prefix(800)).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard learnFromEdits else { return explicit }
+        var tips: [String] = []
+        if !habits.guidance.isEmpty { tips.append(habits.guidance) }
+        let messaging = messagingStyle.guidance(for: person)
+        if !messaging.isEmpty { tips.append(messaging) }
+        guard !tips.isEmpty else { return explicit }
+        let combined = [explicit, "When consistent with my instructions, use these patterns. " + tips.joined(separator: " ")]
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+        return combined.count <= 800 ? combined : explicit
+    }
+
+    private func persistMessagingStyle() {
+        guard let data = try? JSONEncoder().encode(messagingStyle) else { return }
+        defaults.set(data, forKey: Self.messagingStyleKey)
+    }
+
     var effectiveWritingPreferences: String {
         let explicit = String(writingPreferences.prefix(800)).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard learnFromEdits, !habits.guidance.isEmpty else { return explicit }
-        let combined = [explicit, "When consistent with my instructions, use these patterns. " + habits.guidance]
+        guard learnFromEdits else { return explicit }
+        var tips: [String] = []
+        if !habits.guidance.isEmpty { tips.append(habits.guidance) }
+        if !messagingStyle.guidance().isEmpty { tips.append(messagingStyle.guidance()) }
+        guard !tips.isEmpty else { return explicit }
+        let combined = [explicit, "When consistent with my instructions, use these patterns. " + tips.joined(separator: " ")]
             .filter { !$0.isEmpty }.joined(separator: "\n")
         return combined.count <= 800 ? combined : explicit
     }
@@ -226,9 +280,11 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
         return url.port.map { "\(host):\($0)" } ?? host
     }
 
-    init(defaults: UserDefaults = .standard, client: AssistantClient = AssistantClient(), archive: AssistantArchive? = nil, library: KnowledgeLibrary? = nil) {
+    init(defaults: UserDefaults = .standard, client: AssistantClient = AssistantClient(), archive: AssistantArchive? = nil,
+         library: KnowledgeLibrary? = nil, localStore: LocalStore = .shared) {
         self.defaults = defaults
         self.client = client
+        self.localStore = localStore
         self.library = library ?? KnowledgeLibrary()
         self.archive = archive ?? AssistantArchive(directory: LocalStore.shared.root.appendingPathComponent("Assistant", isDirectory: true))
         var restoredNonlocalConfiguration = false
@@ -254,6 +310,13 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
         if let bytes = defaults.data(forKey: "WritingHabits"), bytes.count <= 4096,
            let stored = try? JSONDecoder().decode(WritingHabits.self, from: bytes), stored.count <= 8 {
             habits = stored
+        }
+        if let bytes = defaults.data(forKey: Self.messagingStyleKey), bytes.count <= 65_536,
+           let stored = try? JSONDecoder().decode(MessagingStyleStore.self, from: bytes) {
+            messagingStyle = stored
+        } else if let bytes = defaults.data(forKey: "WritingHabits"), bytes.count <= 4096,
+                  let migrated = try? JSONDecoder().decode(MessagingStyleStore.self, from: bytes) {
+            messagingStyle = migrated
         }
         speech.delegate = self
         do { conversation = try self.archive.load() }
@@ -575,14 +638,15 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
     func saveToLibrary() -> Bool {
         guard !messages.isEmpty else { return false }
         do {
-            try LocalStore.shared.save(name: "conversation-\(conversation.id.uuidString).md", content: markdown)
+            try localStore.save(name: "conversation-\(conversation.id.uuidString).md", content: markdown)
             notice = "Saved to History as a local Markdown file."
             return true
         } catch { self.error = "Couldn’t save to History: \(error.localizedDescription)"; return false }
     }
 
     @discardableResult
-    func saveDraft(_ text: String, original: String?, replyID: UUID?, reviewedAgainstSource: Bool = false, source: AssistantContext? = nil) -> Bool {
+    func saveDraft(_ text: String, original: String?, replyID: UUID?, reviewedAgainstSource: Bool = false, source: AssistantContext? = nil,
+                   languageTag: ChatLanguageTag? = nil, confirmedPerson: String? = nil) -> Bool {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         let originalSection = original.flatMap { $0 != text ? "\n## Original draft\n\n\($0)\n" : nil } ?? ""
         let receipt = replyID.flatMap { conversation.receipts?[$0.uuidString] }
@@ -594,15 +658,48 @@ final class AssistantWorkspace: NSObject, ObservableObject, AVSpeechSynthesizerD
         let styleSection = receipt?.writingPreferences.map { "\n## Writing preferences used\n\n\($0)\n" } ?? ""
         let examplesSection = receipt?.writingExamples.map { "\n## Writing examples used\n\n\($0)\n" } ?? ""
         do {
-            try LocalStore.shared.save(name: "draft-\(UUID().uuidString).md",
+            try localStore.save(name: "draft-\(UUID().uuidString).md",
                                        content: "# br0 draft\n\n\(text)\n\(originalSection)\(routeSection)\(sourceSection)\(reviewSection)\(styleSection)\(examplesSection)")
-            if learnFromEdits, replyID != nil {
-                habits.observe(original: original, saved: text)
-                defaults.set(try? JSONEncoder().encode(habits), forKey: "WritingHabits")
+            if learnFromEdits {
+                if replyID != nil {
+                    habits.observe(original: original, saved: text)
+                    defaults.set(try? JSONEncoder().encode(habits), forKey: "WritingHabits")
+                }
+                if let languageTag {
+                    messagingStyle.observe(text: text, language: languageTag, confirmedPerson: confirmedPerson)
+                    persistMessagingStyle()
+                }
             }
             notice = "Draft saved in History."
             return true
         } catch { self.error = "Couldn’t save the draft. Copy it or try again."; return false }
+    }
+
+    /// Explicit Keep from the Messages sheet: saves the reviewed draft to
+    /// History (feeding the aggregate style store when learning is on) and
+    /// keeps a note in saved sources. Nothing is kept silently.
+    @discardableResult
+    func keepMessagingDraft(text: String, generated: String?, source: GuideSource, goal: String,
+                            languageTag: ChatLanguageTag?, confirmedPerson: String?) -> Bool {
+        error = nil
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              saveDraft(text, original: generated != text ? generated : nil, replyID: nil,
+                        reviewedAgainstSource: false, source: AssistantContext(label: source.label, text: source.text),
+                        languageTag: languageTag, confirmedPerson: confirmedPerson) else { return false }
+        let title = goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            _ = try library.save(title: String((title.isEmpty ? "Message draft" : title).prefix(80)),
+                                 sourceLabel: source.label,
+                                 sourceText: String(source.text.prefix(GuideSource.excerptLimit)),
+                                 question: title, answer: trimmed)
+            refreshLibrarySummary()
+            notice = "Kept in History and your saved sources."
+            return true
+        } catch {
+            self.error = "Draft saved in History, but it couldn’t be kept in saved sources."
+            return true
+        }
     }
 
     var markdown: String {

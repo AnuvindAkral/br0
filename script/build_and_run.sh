@@ -67,8 +67,12 @@ cp ThirdParty/Rune/LICENSE ThirdParty/Rune/provenance.json "$staged_app/Contents
 ./script/build_media_adapter.sh "$staged_app" "${architectures[@]}"
 plutil -lint "$staged_app/Contents/Info.plist" >&2
 
+if [[ -z "${SAYTUCK_SIGNING_IDENTITY:-}" ]] && security find-identity -v -p codesigning 2>/dev/null | grep -q "BR0 Local Signing"; then
+    SAYTUCK_SIGNING_IDENTITY="BR0 Local Signing"
+fi
+
 if [[ -n "${SAYTUCK_SIGNING_IDENTITY:-}" ]]; then
-    codesign --force --options runtime --timestamp --entitlements packaging/br0.entitlements --sign "$SAYTUCK_SIGNING_IDENTITY" "$staged_app"
+    codesign --force --options runtime --entitlements packaging/br0.entitlements --sign "$SAYTUCK_SIGNING_IDENTITY" "$staged_app"
 else
     codesign --force --entitlements packaging/br0.entitlements --sign - "$staged_app"
 fi
@@ -111,7 +115,7 @@ case "$mode" in
         image="$stage/br0-$version.dmg"
         hdiutil create -volname br0 -srcfolder "$stage/image" -format UDZO "$image"
         if [[ -n "${SAYTUCK_SIGNING_IDENTITY:-}" ]]; then
-            codesign --force --timestamp --sign "$SAYTUCK_SIGNING_IDENTITY" "$image"
+            codesign --force --sign "$SAYTUCK_SIGNING_IDENTITY" "$image"
         fi
         if [[ -n "${SAYTUCK_NOTARY_PROFILE:-}" ]]; then
             xcrun notarytool submit "$image" --keychain-profile "$SAYTUCK_NOTARY_PROFILE" --wait
